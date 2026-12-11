@@ -1069,8 +1069,17 @@ def main():
     for s in seats:
         del s["_blender"]
     zones = {n: {"x": [x0, x1], "z": [-y1, -y0]} for n, (x0, x1, y0, y1) in ZONES.items()}
+    # Colliders (x0, x1, y0, y1) for the outer walls and the meeting-room glass; the glass door sits
+    # between the partition posts either side of the handle at y = 8.2.
+    door = (7.23, 8.42)
+    walls = [(X0 - 0.1, X1 + 0.15, Y0 - 0.15, Y0), (X0 - 0.1, X1 + 0.15, Y1, Y1 + 0.15),
+             (X0 - 0.1, X0, Y0, Y1), (X1, X1 + 0.15, Y0, Y1),
+             (XM - 0.03, XM + 0.03, YM, door[0]), (XM - 0.03, XM + 0.03, door[1], Y1),
+             (XM, X1, YM - 0.03, YM + 0.03)]
+    walls = [{"x": [round(x0, 3), round(x1, 3)], "z": [round(-y1, 3), round(-y0, 3)]} for x0, x1, y0, y1 in walls]
     with open(os.path.join(KIT, "layout.json"), "w") as f:
-        json.dump({"shell": "SM_OfficeShell", "zones": zones, "seats": seats, "instances": entries}, f, indent=1)
+        json.dump({"shell": "SM_OfficeShell", "zones": zones, "walls": walls, "seats": seats, "instances": entries},
+                  f, indent=1)
 
     light_and_render()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "office.blend"))

@@ -14,7 +14,7 @@ blender -b -P blender/build_office.py                           # build office, 
 blender -b blender/out/office.blend -P blender/package_kit.py   # thumbnails, per-item .blend, catalog
 ```
 
-Output in `blender/out/kit/` (copy it into the web app's `public/office/`):
+Output in `blender/out/kit/` (the web app serves this folder as-is):
 - `items/<id>/<id>.glb`: one prop, Draco meshes + WebP textures, origin where it touches the floor (wall items: their back).
 - `items/<id>/<id>.blend`: the same prop alone, textures packed, to edit in Blender.
 - `items/<id>/thumbnail.png`, `items/<id>/info.json`: size (m), tris, materials, front side, source, license.
@@ -23,6 +23,7 @@ Output in `blender/out/kit/` (copy it into the web app's `public/office/`):
   - `instances`: `{prop, position, rotationY}` for every placed prop, plus `shell`: the room GLB.
   - `seats`: `{id, zone, instance, position, rotationY}`: the avatar transform for sitting there: feet on the floor under the seat centre, ready for the `Sit_*` clips.
   - `zones`: `{name: {x: [min, max], z: [min, max]}}`: lounge, reception, workspace, meeting_room.
+  - `walls`: the same boxes for the outer walls and the meeting-room glass (with its door gap), for walking collision.
 
 Also in `blender/out/`: `office.blend` (whole scene) and `preview_office.png`.
 
@@ -66,6 +67,38 @@ export function Agent({ seatId, clip }: { seatId: string; clip: "Idle" | "Sit_Id
 }
 // Zone of a point: Object.entries(layout.zones).find(([, z]) => x >= z.x[0] && x <= z.x[1] && zz >= z.z[0] && zz <= z.z[1])
 ```
+
+## Web app + AI agents
+
+A 3D office in the browser (`web/`, React Three Fiber) where three Claude agents built with LangGraph
+(`agent-runtime/`, Python + FastAPI) sit, work and answer you:
+
+- **Conal Assistant** (robot): coordinates; hands sub-tasks to the others with its `delegate` tool.
+- **Coding Agent**: reads files in `WORKSPACE_ROOT`, read-only (`list_dir`, `grep`, `read_file`).
+- **Research Agent**: Claude's web search.
+
+Walk with WASD, orbit with the mouse, scroll to zoom; click an agent (or pick it in the list) and give it a task.
+It walks to its desk while it works, back to the lounge when done; its messages and tool calls show in the panel.
+
+```bash
+# 1. agent runtime (needs uv: brew install uv)
+cd agent-runtime
+cp .env.example .env          # set ANTHROPIC_API_KEY, optionally WORKSPACE_ROOT
+uv run --env-file .env uvicorn agent_runtime.app:build --factory --port 8000
+
+# 2. web (Node 20+), in another terminal
+cd web && npm install && npm run dev    # http://localhost:5173, proxies /api and /ws to :8000
+```
+
+No API credits yet? Start the runtime with `AGENT_DEMO=1 uv run uvicorn agent_runtime.app:build --factory --port 8000`:
+scripted agents (Coding really reads README.md, Assistant really delegates) drive the same office, for free.
+
+Tests: `cd agent-runtime && uv run pytest`, `cd web && npm test`.
+
+Runtime API: `GET /api/agents`, `POST /api/agents/{id}/tasks {"text"}` (202; 404 unknown agent, 409 busy),
+`GET /api/tasks?agent=`, `WS /ws` (a `SNAPSHOT`, then events `{eventId, type, agentId, taskId, ts, payload}`:
+`AGENT_STATUS_CHANGED`, `TASK_STARTED`, `AGENT_MESSAGE`, `AGENT_TOOL_STARTED`, `AGENT_TOOL_COMPLETED`,
+`TASK_COMPLETED`, `TASK_FAILED`). Task history and each agent's conversation live in `agent-runtime/data/` (SQLite).
 
 ## Licenses
 
