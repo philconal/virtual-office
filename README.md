@@ -8,8 +8,8 @@ Requires Blender 5.x (`brew install --cask blender`).
 
 ```bash
 python3 blender/fetch_assets.py                                 # CC0 textures, plants, HDRI from Poly Haven -> blender/assets/
-# by hand, once: "Universal Base Characters" Standard zip (free, CC0) from quaternius.com, unzipped into
-# blender/assets/characters/ubc/  (no direct link to script; without it the kit is built without CH_Agent)
+# blender/assets/ is committed (all CC0), including the Quaternius character pack, which has no direct
+# download link. blender/out/ is committed too, so the kit is usable right after a clone.
 blender -b -P blender/build_office.py                           # build office, export web GLBs + layout -> blender/out/
 blender -b blender/out/office.blend -P blender/package_kit.py   # thumbnails, per-item .blend, catalog
 ```
