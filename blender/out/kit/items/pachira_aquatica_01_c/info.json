@@ -1,0 +1,23 @@
+{
+ "id": "pachira_aquatica_01_c",
+ "name": "Cây kim ngân",
+ "category": "plants",
+ "glb": "items/pachira_aquatica_01_c/pachira_aquatica_01_c.glb",
+ "blend": "items/pachira_aquatica_01_c/pachira_aquatica_01_c.blend",
+ "thumbnail": "items/pachira_aquatica_01_c/thumbnail.png",
+ "size_m": {
+  "x": 0.975,
+  "y": 1.149,
+  "z": 0.924
+ },
+ "front": "+Z",
+ "tris": 20551,
+ "glb_kb": 561,
+ "materials": [
+  "pachira_aquatica_01_bark",
+  "pachira_aquatica_01_leaves"
+ ],
+ "used_in_layout": 1,
+ "source": "Poly Haven: pachira_aquatica_01",
+ "license": "CC0 1.0 (polyhaven.com)"
+}

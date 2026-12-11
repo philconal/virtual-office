@@ -1,0 +1,32 @@
+{
+ "id": "SM_StorageWall",
+ "name": "Tủ tường gỗ sồi 4 m",
+ "category": "back_wall",
+ "glb": "items/SM_StorageWall/SM_StorageWall.glb",
+ "blend": "items/SM_StorageWall/SM_StorageWall.blend",
+ "thumbnail": "items/SM_StorageWall/thumbnail.png",
+ "size_m": {
+  "x": 4.025,
+  "y": 1.165,
+  "z": 0.47
+ },
+ "front": "+Z",
+ "tris": 2028,
+ "glb_kb": 493,
+ "materials": [
+  "MI_BinderBlack",
+  "MI_BinderGrey",
+  "MI_BinderWhite",
+  "MI_BlackPlastic",
+  "MI_BookCharcoal",
+  "MI_BookCream",
+  "MI_BookSage",
+  "MI_BookTan",
+  "MI_FabricPanel",
+  "MI_Oak",
+  "MI_Paper"
+ ],
+ "used_in_layout": 1,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

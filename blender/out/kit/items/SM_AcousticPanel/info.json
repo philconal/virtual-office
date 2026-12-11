@@ -1,0 +1,22 @@
+{
+ "id": "SM_AcousticPanel",
+ "name": "Tấm tiêu âm treo tường",
+ "category": "back_wall",
+ "glb": "items/SM_AcousticPanel/SM_AcousticPanel.glb",
+ "blend": "items/SM_AcousticPanel/SM_AcousticPanel.blend",
+ "thumbnail": "items/SM_AcousticPanel/thumbnail.png",
+ "size_m": {
+  "x": 1.3,
+  "y": 0.9,
+  "z": 0.05
+ },
+ "front": "+Z",
+ "tris": 768,
+ "glb_kb": 6,
+ "materials": [
+  "MI_FabricPanel"
+ ],
+ "used_in_layout": 3,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

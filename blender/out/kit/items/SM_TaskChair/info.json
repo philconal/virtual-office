@@ -1,0 +1,25 @@
+{
+ "id": "SM_TaskChair",
+ "name": "Ghế công thái học lưng lưới",
+ "category": "workspace",
+ "glb": "items/SM_TaskChair/SM_TaskChair.glb",
+ "blend": "items/SM_TaskChair/SM_TaskChair.blend",
+ "thumbnail": "items/SM_TaskChair/thumbnail.png",
+ "size_m": {
+  "x": 0.619,
+  "y": 1.154,
+  "z": 0.704
+ },
+ "front": "-Z",
+ "tris": 6548,
+ "glb_kb": 68,
+ "materials": [
+  "MI_BlackPlastic",
+  "MI_ChairMesh",
+  "MI_ChairWeave",
+  "MI_Chrome"
+ ],
+ "used_in_layout": 4,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

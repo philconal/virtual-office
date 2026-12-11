@@ -1,0 +1,30 @@
+{
+ "id": "SM_Bookshelf",
+ "name": "Kệ sách 5 tầng",
+ "category": "meeting",
+ "glb": "items/SM_Bookshelf/SM_Bookshelf.glb",
+ "blend": "items/SM_Bookshelf/SM_Bookshelf.blend",
+ "thumbnail": "items/SM_Bookshelf/thumbnail.png",
+ "size_m": {
+  "x": 0.9,
+  "y": 2.0,
+  "z": 0.35
+ },
+ "front": "+Z",
+ "tris": 1548,
+ "glb_kb": 86,
+ "materials": [
+  "MI_BinderBlack",
+  "MI_BinderGrey",
+  "MI_BinderWhite",
+  "MI_BookCharcoal",
+  "MI_BookCream",
+  "MI_BookSage",
+  "MI_BookTan",
+  "MI_Paper",
+  "MI_WhiteMatte"
+ ],
+ "used_in_layout": 2,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

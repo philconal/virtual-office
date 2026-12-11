@@ -1,0 +1,23 @@
+{
+ "id": "SM_Bench",
+ "name": "Bàn bench gỗ sồi 2 chỗ 3.4 m",
+ "category": "workspace",
+ "glb": "items/SM_Bench/SM_Bench.glb",
+ "blend": "items/SM_Bench/SM_Bench.blend",
+ "thumbnail": "items/SM_Bench/thumbnail.png",
+ "size_m": {
+  "x": 3.4,
+  "y": 0.74,
+  "z": 0.8
+ },
+ "front": "+Z",
+ "tris": 540,
+ "glb_kb": 425,
+ "materials": [
+  "MI_BlackMetal",
+  "MI_Oak"
+ ],
+ "used_in_layout": 2,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

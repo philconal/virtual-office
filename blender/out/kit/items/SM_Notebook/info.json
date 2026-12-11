@@ -1,0 +1,22 @@
+{
+ "id": "SM_Notebook",
+ "name": "Sổ tay",
+ "category": "workspace",
+ "glb": "items/SM_Notebook/SM_Notebook.glb",
+ "blend": "items/SM_Notebook/SM_Notebook.blend",
+ "thumbnail": "items/SM_Notebook/thumbnail.png",
+ "size_m": {
+  "x": 0.21,
+  "y": 0.016,
+  "z": 0.28
+ },
+ "front": "+Z",
+ "tris": 108,
+ "glb_kb": 2,
+ "materials": [
+  "MI_Notebook"
+ ],
+ "used_in_layout": 2,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

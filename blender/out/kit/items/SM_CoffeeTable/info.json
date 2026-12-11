@@ -1,0 +1,22 @@
+{
+ "id": "SM_CoffeeTable",
+ "name": "Bàn trà gỗ sồi",
+ "category": "lounge",
+ "glb": "items/SM_CoffeeTable/SM_CoffeeTable.glb",
+ "blend": "items/SM_CoffeeTable/SM_CoffeeTable.blend",
+ "thumbnail": "items/SM_CoffeeTable/thumbnail.png",
+ "size_m": {
+  "x": 1.3,
+  "y": 0.4,
+  "z": 0.6
+ },
+ "front": "+Z",
+ "tris": 324,
+ "glb_kb": 422,
+ "materials": [
+  "MI_Oak"
+ ],
+ "used_in_layout": 1,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

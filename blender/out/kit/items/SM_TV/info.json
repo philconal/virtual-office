@@ -1,0 +1,23 @@
+{
+ "id": "SM_TV",
+ "name": "TV 65\" treo tường",
+ "category": "meeting",
+ "glb": "items/SM_TV/SM_TV.glb",
+ "blend": "items/SM_TV/SM_TV.blend",
+ "thumbnail": "items/SM_TV/thumbnail.png",
+ "size_m": {
+  "x": 1.45,
+  "y": 0.84,
+  "z": 0.037
+ },
+ "front": "+Z",
+ "tris": 120,
+ "glb_kb": 4,
+ "materials": [
+  "MI_BlackPlastic",
+  "MI_Screen"
+ ],
+ "used_in_layout": 1,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

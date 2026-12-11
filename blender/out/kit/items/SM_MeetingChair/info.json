@@ -1,0 +1,23 @@
+{
+ "id": "SM_MeetingChair",
+ "name": "Ghế họp bọc nỉ, chân xoay",
+ "category": "meeting",
+ "glb": "items/SM_MeetingChair/SM_MeetingChair.glb",
+ "blend": "items/SM_MeetingChair/SM_MeetingChair.blend",
+ "thumbnail": "items/SM_MeetingChair/thumbnail.png",
+ "size_m": {
+  "x": 0.575,
+  "y": 0.782,
+  "z": 0.517
+ },
+ "front": "-Z",
+ "tris": 4236,
+ "glb_kb": 32,
+ "materials": [
+  "MI_BlackMetal",
+  "MI_GreyFabric"
+ ],
+ "used_in_layout": 8,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

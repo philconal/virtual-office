@@ -1,0 +1,22 @@
+{
+ "id": "potted_plant_04",
+ "name": "Chậu sen đá để bàn",
+ "category": "plants",
+ "glb": "items/potted_plant_04/potted_plant_04.glb",
+ "blend": "items/potted_plant_04/potted_plant_04.blend",
+ "thumbnail": "items/potted_plant_04/thumbnail.png",
+ "size_m": {
+  "x": 0.168,
+  "y": 0.267,
+  "z": 0.185
+ },
+ "front": "+Z",
+ "tris": 8929,
+ "glb_kb": 438,
+ "materials": [
+  "potted_plant_04"
+ ],
+ "used_in_layout": 5,
+ "source": "Poly Haven: potted_plant_04",
+ "license": "CC0 1.0 (polyhaven.com)"
+}

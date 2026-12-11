@@ -1,0 +1,34 @@
+{
+ "id": "CH_Agent",
+ "name": "Nhân viên văn phòng: avatar cho AI agent",
+ "category": "people",
+ "glb": "items/CH_Agent/CH_Agent.glb",
+ "blend": "items/CH_Agent/CH_Agent.blend",
+ "thumbnail": "items/CH_Agent/thumbnail.png",
+ "size_m": {
+  "x": 0.617,
+  "y": 1.859,
+  "z": 0.325
+ },
+ "front": "+Z",
+ "tris": 16005,
+ "animations": [
+  "Idle",
+  "Sit_Idle",
+  "Sit_Typing"
+ ],
+ "skeleton": "Unreal mannequin (65 bones)",
+ "glb_kb": 1070,
+ "materials": [
+  "MI_Eyes",
+  "MI_Hair_1",
+  "MI_Hair_1.001",
+  "MI_ShirtOxford",
+  "MI_ShoesLeather",
+  "MI_Superhero_Male",
+  "MI_TrousersCharcoal"
+ ],
+ "used_in_layout": 0,
+ "source": "Quaternius Universal Base Characters, dressed + animated by blender/build_office.py",
+ "license": "CC0 1.0 (quaternius.com)"
+}

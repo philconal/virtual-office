@@ -1,0 +1,23 @@
+{
+ "id": "SM_LoungeChair",
+ "name": "Ghế bành nhung xanh rêu",
+ "category": "lounge",
+ "glb": "items/SM_LoungeChair/SM_LoungeChair.glb",
+ "blend": "items/SM_LoungeChair/SM_LoungeChair.blend",
+ "thumbnail": "items/SM_LoungeChair/thumbnail.png",
+ "size_m": {
+  "x": 0.655,
+  "y": 0.807,
+  "z": 0.657
+ },
+ "front": "-Z",
+ "tris": 9872,
+ "glb_kb": 57,
+ "materials": [
+  "MI_BlackMetal",
+  "MI_OliveVelvet"
+ ],
+ "used_in_layout": 2,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}

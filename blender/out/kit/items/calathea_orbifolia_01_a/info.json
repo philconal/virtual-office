@@ -1,0 +1,22 @@
+{
+ "id": "calathea_orbifolia_01_a",
+ "name": "Cây đuôi công",
+ "category": "plants",
+ "glb": "items/calathea_orbifolia_01_a/calathea_orbifolia_01_a.glb",
+ "blend": "items/calathea_orbifolia_01_a/calathea_orbifolia_01_a.blend",
+ "thumbnail": "items/calathea_orbifolia_01_a/thumbnail.png",
+ "size_m": {
+  "x": 0.601,
+  "y": 0.424,
+  "z": 0.526
+ },
+ "front": "+Z",
+ "tris": 5904,
+ "glb_kb": 219,
+ "materials": [
+  "calathea_orbifolia_01"
+ ],
+ "used_in_layout": 1,
+ "source": "Poly Haven: calathea_orbifolia_01",
+ "license": "CC0 1.0 (polyhaven.com)"
+}

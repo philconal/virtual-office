@@ -1,0 +1,22 @@
+{
+ "id": "SM_KeyboardMouse",
+ "name": "Bàn phím và chuột",
+ "category": "workspace",
+ "glb": "items/SM_KeyboardMouse/SM_KeyboardMouse.glb",
+ "blend": "items/SM_KeyboardMouse/SM_KeyboardMouse.blend",
+ "thumbnail": "items/SM_KeyboardMouse/thumbnail.png",
+ "size_m": {
+  "x": 0.54,
+  "y": 0.03,
+  "z": 0.125
+ },
+ "front": "+Z",
+ "tris": 876,
+ "glb_kb": 9,
+ "materials": [
+  "MI_WhiteMatte"
+ ],
+ "used_in_layout": 4,
+ "source": "blender/build_office.py",
+ "license": "Project-owned"
+}
