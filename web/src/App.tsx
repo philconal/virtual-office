@@ -1,6 +1,6 @@
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { connectEvents, getAgents, getJSON, sendTask } from "./api";
+import { Suspense, type FormEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { connectEvents, getAgents, getJSON, login, sendTask, TOKEN_KEY } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
 import { initState, reduce, type Agent, type OfficeEvent, type State } from "./officeState";
 import { AgentAvatar, Office, Player, type Layout } from "./Scene";
@@ -30,6 +30,48 @@ async function loadKit(): Promise<Kit> {
 }
 
 export function App() {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  useEffect(() => {
+    const out = () => setToken(null);
+    window.addEventListener("vo:logout", out);
+    return () => window.removeEventListener("vo:logout", out);
+  }, []);
+  return token ? <OfficeView token={token} /> : <Login onLogin={() => setToken(localStorage.getItem(TOKEN_KEY))} />;
+}
+
+function Login({ onLogin }: { onLogin: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    setError("");
+    try {
+      await login(email, password);
+      onLogin();
+    } catch (err) {
+      setError((err as Error).message);
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="app">
+      <form className="hud login" onSubmit={submit}>
+        <div className="title">Virtual Office</div>
+        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input type="password" placeholder="Mật khẩu" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {error && <div className="error">{error}</div>}
+        <button className="send" disabled={sending}>Đăng nhập</button>
+      </form>
+    </div>
+  );
+}
+
+function OfficeView({ token }: { token: string }) {
   const [kit, setKit] = useState<Kit | null>(null);
   const [kitError, setKitError] = useState("");
   const [state, dispatch] = useReducer(office, null);
@@ -38,12 +80,13 @@ export function App() {
 
   useEffect(() => { loadKit().then(setKit, (e) => setKitError(String(e))); }, []);
   useEffect(() => connectEvents(
+    token,
     (e) => dispatch({ kind: "event", e }),
     (open) => {
       setOnline(open);
       if (open) getAgents().then((agents) => dispatch({ kind: "agents", agents }), () => {});
     },
-  ), []);
+  ), [token]);
 
   const agents = state ? Object.values(state.agents) : [];
   const current = selected && state ? state.agents[selected] : null;
@@ -68,7 +111,7 @@ export function App() {
       <div className="hud top-left">
         <div className="title">Virtual Office <span className={`dot ${online ? "online" : "offline"}`} /></div>
         {kitError && <div className="error">Không tải được kit 3D: {kitError}</div>}
-        {!online && <div className="muted">Chưa kết nối agent-runtime (cổng 8000)…</div>}
+        {!online && <div className="muted">Chưa kết nối backend…</div>}
         {agents.map((a) => (
           <button key={a.id} className={`agent-row ${a.id === selected ? "selected" : ""}`} onClick={() => setSelected(a.id)}>
             <span className={`dot ${a.status}`} /> {a.name} <span className="muted">· {a.status === "working" ? "đang làm" : "rảnh"}</span>

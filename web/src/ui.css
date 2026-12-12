@@ -24,6 +24,8 @@
 .entry.agent { background: rgba(255,255,255,0.07); }
 .entry.tool { font-family: ui-monospace, monospace; font-size: 11px; color: #c9c4b8; background: transparent; padding: 2px 9px; }
 .entry.error { background: rgba(255,107,91,0.15); color: #ffb3a8; }
+.login { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 300px; display: flex; flex-direction: column; gap: 10px; }
+input { background: rgba(0,0,0,0.3); color: inherit; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px; font: inherit; }
 textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1px solid rgba(255,255,255,0.15);
   border-radius: 8px; padding: 8px; font: inherit; }
 .send { border: 0; border-radius: 8px; padding: 9px; background: #f2b544; color: #1c1d1f; font-weight: 600; cursor: pointer; }

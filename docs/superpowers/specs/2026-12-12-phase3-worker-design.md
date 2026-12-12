@@ -31,6 +31,12 @@ gì) và Claude. Assistant giao việc chéo cho agent khác qua Spring.
 - Mỗi việc đang chạy gửi heartbeat 30 giây một lần. Heartbeat trả 409 nghĩa là đã mất quyền, phải dừng việc đó và không gửi thêm sự kiện.
 - Khi nhận SIGTERM: ngừng claim, chờ các việc đang chạy tối đa 30 giây rồi thoát. Việc nào chưa xong sẽ được Spring dọn lease và xếp lại.
 
+**Hợp đồng với API nội bộ** (rút ra từ review cuối phase 1–2)
+- `workerId` phải duy nhất cho mỗi tiến trình, ví dụ `<hostname>-<pid>-<số ngẫu nhiên>`. Spring chỉ kiểm quyền theo cặp (execution, workerId), nên một worker khởi động lại mà dùng lại id cũ có thể ghi nhầm vào lần claim mới.
+- `result`, `error`, `preview` và `text` gửi lên phải là chuỗi và không chứa ký tự `\u0000`, vì Postgres `text`/`jsonb` không lưu được. Worker phải bỏ ký tự này trước khi gửi.
+- Gửi sự kiện kết thúc mà nhận 409 thì coi là việc đã xong, không thử lại. API chưa có idempotency, nên một sự kiện thường gửi lại sẽ bị lưu hai lần.
+- Claim trả 204 có thể là do thua khi tranh nhau với worker khác, dù hàng đợi vẫn còn việc. Poll lại theo nhịp bình thường.
+
 **Dựng agent từ `config`** (`{name, systemPrompt, model, temperature, tools, version}`)
 - `model`:
   - `demo` dùng `DemoGraph` chạy theo kịch bản (giữ từ prototype).

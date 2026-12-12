@@ -70,35 +70,56 @@ export function Agent({ seatId, clip }: { seatId: string; clip: "Idle" | "Sit_Id
 
 ## Web app + AI agents
 
-A 3D office in the browser (`web/`, React Three Fiber) where three Claude agents built with LangGraph
-(`agent-runtime/`, Python + FastAPI) sit, work and answer you:
+A 3D office in the browser (`web/`, React Three Fiber) backed by a Java Spring Boot API (`backend/`, PostgreSQL).
+After logging in you see three agents:
 
 - **Conal Assistant** (robot): coordinates; hands sub-tasks to the others with its `delegate` tool.
-- **Coding Agent**: reads files in `WORKSPACE_ROOT`, read-only (`list_dir`, `grep`, `read_file`).
-- **Research Agent**: Claude's web search.
+- **Coding Agent**: reads files, read-only (`list_dir`, `grep`, `read_file`).
+- **Research Agent**: web search.
 
 Walk with WASD, orbit with the mouse, scroll to zoom; click an agent (or pick it in the list) and give it a task.
 It walks to its desk while it works, back to the lounge when done; its messages and tool calls show in the panel.
 
-```bash
-# 1. agent runtime (needs uv: brew install uv)
-cd agent-runtime
-cp .env.example .env          # set ANTHROPIC_API_KEY, optionally WORKSPACE_ROOT
-uv run --env-file .env uvicorn agent_runtime.app:build --factory --port 8000
+**For now tasks only queue.** Nothing runs them yet: `agent-runtime/` (the Python + LangGraph prototype) becomes
+the worker that claims and runs queued tasks in step 3. Until then you can play the worker with `curl` (below).
 
-# 2. web (Node 20+), in another terminal
-cd web && npm install && npm run dev    # http://localhost:5173, proxies /api and /ws to :8000
+### Run with Docker Compose
+
+```bash
+cp .env.example .env
+# Fill .env: POSTGRES_PASSWORD, JWT_SECRET and INTERNAL_TOKEN each get the output of `openssl rand -hex 32`;
+# ADMIN_EMAIL and ADMIN_PASSWORD (>= 8 characters) are the login seeded on first start. WEB_PORT defaults to 5173.
+docker compose up -d --build
 ```
 
-No API credits yet? Start the runtime with `AGENT_DEMO=1 uv run uvicorn agent_runtime.app:build --factory --port 8000`:
-scripted agents (Coding really reads README.md, Assistant really delegates) drive the same office, for free.
+Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Services:
+`postgres` (data in the `pgdata` volume), `backend` on :8080, `web` (Vite dev server, proxies `/api` and `/ws` to
+the backend). `docker compose down` stops everything and keeps the data.
 
-Tests: `cd agent-runtime && uv run pytest`, `cd web && npm test`.
+Pretend to be the worker (bash or zsh, from the repo root). First give an agent a task in the web app, otherwise
+there is nothing to claim:
 
-Runtime API: `GET /api/agents`, `POST /api/agents/{id}/tasks {"text"}` (202; 404 unknown agent, 409 busy),
-`GET /api/tasks?agent=`, `WS /ws` (a `SNAPSHOT`, then events `{eventId, type, agentId, taskId, ts, payload}`:
-`AGENT_STATUS_CHANGED`, `TASK_STARTED`, `AGENT_MESSAGE`, `AGENT_TOOL_STARTED`, `AGENT_TOOL_COMPLETED`,
-`TASK_COMPLETED`, `TASK_FAILED`). Task history and each agent's conversation live in `agent-runtime/data/` (SQLite).
+```bash
+T=$(grep '^INTERNAL_TOKEN=' .env | cut -d= -f2-)
+U=localhost:8080/internal/executions
+E=$(curl -sSf -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli"}' "$U/claim" | sed -n 's/.*"executionId":"\([^"]*\)".*/\1/p')
+if [ -z "$E" ]; then echo "Nothing claimed: give an agent a task in the web app first."; else
+  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"AGENT_MESSAGE","payload":{"text":"Đang đọc README"}}' "$U/$E/events"
+  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"TASK_COMPLETED","payload":{"result":"Xong"}}' "$U/$E/events"
+fi
+```
+
+Web without Docker: `cd web && npm install && npm run dev` proxies to `http://localhost:8080` (override with `API_URL`).
+
+Tests: `cd backend && mvn verify` (Testcontainers, needs Docker), `cd web && npm test`, `cd agent-runtime && uv run pytest`.
+
+API (JSON, errors are `{"error": "..."}`; everything under `/api` except login needs `Authorization: Bearer <token>`):
+`POST /api/auth/login {email, password}` (200 `{token, expiresAt}`, token valid 12 h; 401), `GET /api/me`,
+`GET /api/agents`, `POST /api/agents/{id}/tasks {"text"}` (202 `{taskId}`; tasks queue, no 409 when busy),
+`GET /api/tasks?agent=&limit=`, `WS /ws?token=<token>` (a `SNAPSHOT`, then events
+`{eventId, type, agentId, taskId, ts, payload}`: `AGENT_STATUS_CHANGED`, `TASK_STARTED`, `AGENT_MESSAGE`,
+`AGENT_TOOL_STARTED`, `AGENT_TOOL_COMPLETED`, `TASK_COMPLETED`, `TASK_FAILED`). The worker API lives under
+`/internal` (header `X-Internal-Token`) and is not proxied by the web app.
 
 ## Licenses
 
