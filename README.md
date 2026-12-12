@@ -80,8 +80,8 @@ After logging in you see three agents:
 Walk with WASD, orbit with the mouse, scroll to zoom; click an agent (or pick it in the list) and give it a task.
 It walks to its desk while it works, back to the lounge when done; its messages and tool calls show in the panel.
 
-**For now tasks only queue.** Nothing runs them yet: `agent-runtime/` (the Python + LangGraph prototype) becomes
-the worker that claims and runs queued tasks in step 3. Until then you can play the worker with `curl` (below).
+Tasks queue in Postgres. The worker (`agent-runtime/`, Python + LangGraph) claims them and builds each agent from
+its row in the `agents` table (model, prompt, tools); the Assistant's sub-tasks go through the same queue.
 
 ### Run with Docker Compose
 
@@ -93,21 +93,33 @@ docker compose up -d --build
 ```
 
 Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Services:
-`postgres` (data in the `pgdata` volume), `backend` on :8080, `web` (Vite dev server, proxies `/api` and `/ws` to
-the backend). `docker compose down` stops everything and keeps the data.
+`postgres` (data in the `pgdata` volume), `backend` on :8080, `worker` (runs the agents; reads this repo through a
+read-only mount at `/workspace`), `web` (Vite dev server, proxies `/api` and `/ws` to the backend).
+`docker compose down` stops everything and keeps the data.
 
-Pretend to be the worker (bash or zsh, from the repo root). First give an agent a task in the web app, otherwise
-there is nothing to claim:
+### Models
+
+An agent's `model` column picks its LLM: `ollama:<name>`, `anthropic:<name>` or `demo` (scripted, no LLM, but it
+still reads the real `README.md` and delegates). The seed puts every agent on `ollama:qwen3`, served by Ollama on
+your machine (the app, or `ollama serve`):
 
 ```bash
-T=$(grep '^INTERNAL_TOKEN=' .env | cut -d= -f2-)
-U=localhost:8080/internal/executions
-E=$(curl -sSf -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli"}' "$U/claim" | sed -n 's/.*"executionId":"\([^"]*\)".*/\1/p')
-if [ -z "$E" ]; then echo "Nothing claimed: give an agent a task in the web app first."; else
-  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"AGENT_MESSAGE","payload":{"text":"Đang đọc README"}}' "$U/$E/events"
-  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"TASK_COMPLETED","payload":{"result":"Xong"}}' "$U/$E/events"
-fi
+ollama pull qwen3
 ```
+
+`web_search` (Research Agent) needs an `anthropic:*` model and `ANTHROPIC_API_KEY` in `.env`; on Ollama its tasks
+fail with that error. Change models with SQL; the change applies to tasks created afterwards:
+
+```bash
+docker compose exec postgres psql -U postgres -d virtual_office -c "UPDATE agents SET model = 'demo'"   # no Ollama, no key
+docker compose exec postgres psql -U postgres -d virtual_office -c "UPDATE agents SET model = 'ollama:qwen3'"
+docker compose exec postgres psql -U postgres -d virtual_office -c "UPDATE agents SET model = 'anthropic:<model>' WHERE slug = 'research'"
+```
+
+Worker environment (set in `docker-compose.yml`, the optional ones come from `.env`): `BACKEND_URL`,
+`INTERNAL_TOKEN`, `DATABASE_URL` (the same Postgres; LangGraph checkpoints live in schema `langgraph`),
+`OLLAMA_BASE_URL` (default `http://host.docker.internal:11434`), `ANTHROPIC_API_KEY` (optional), `WORKSPACE_ROOT`
+(`/workspace`), `WORKER_CONCURRENCY` (default 4).
 
 Web without Docker: `cd web && npm install && npm run dev` proxies to `http://localhost:8080` (override with `API_URL`).
 

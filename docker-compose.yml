@@ -33,6 +33,23 @@ services:
       timeout: 3s
       retries: 20
 
+  worker:
+    build: ./agent-runtime
+    environment:
+      BACKEND_URL: http://backend:8080
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/virtual_office?options=-csearch_path%3Dlanggraph
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WORKSPACE_ROOT: /workspace
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./:/workspace:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
   web:
     image: node:24-alpine
     working_dir: /app/web
