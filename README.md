@@ -1,5 +1,7 @@
 # Virtual Office
 
+[![CI](https://github.com/philconal/virtual-office/actions/workflows/ci.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/ci.yml)
+
 3D virtual office with AI agents. Work in progress: office props are being built first.
 
 ## Office kit (Blender + Python)
@@ -132,6 +134,14 @@ API (JSON, errors are `{"error": "..."}`; everything under `/api` except login n
 `{eventId, type, agentId, taskId, ts, payload}`: `AGENT_STATUS_CHANGED`, `TASK_STARTED`, `AGENT_MESSAGE`,
 `AGENT_TOOL_STARTED`, `AGENT_TOOL_COMPLETED`, `TASK_COMPLETED`, `TASK_FAILED`). The worker API lives under
 `/internal` (header `X-Internal-Token`) and is not proxied by the web app.
+
+### CI
+
+`.github/workflows/ci.yml` runs the `backend`, `worker` and `web` jobs on every push and pull request. On `main`, once
+all three pass, it pushes `ghcr.io/philconal/virtual-office-{backend,worker,web}` tagged with the commit SHA and `latest`.
+
+Branch protection (set by hand): GitHub → Settings → Branches → add a rule for `main` → "Require status checks to pass
+before merging" → add `backend`, `worker` and `web`.
 
 ## Licenses
 
