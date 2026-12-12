@@ -1,0 +1,36 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss:; img-src 'self' data: blob:; worker-src 'self' blob:"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	handle /internal/* {
+		respond 404
+	}
+
+	@actuator {
+		path /actuator/*
+		not path /actuator/health
+	}
+	handle @actuator {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle /ws {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
