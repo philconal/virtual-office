@@ -65,3 +65,10 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
 .active-task { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .active-task .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-task .send { padding: 4px 10px; }
+select { background: rgba(0,0,0,0.3); color: inherit; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px; font: inherit; }
+.page { position: absolute; inset: 0; overflow: auto; padding: 24px; box-sizing: border-box; background: #1c1d1f; display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
+.member-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.member-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.inline-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.inline-form input { flex: 1; min-width: 160px; }
+.invite-link { word-break: break-all; padding: 8px; border-radius: 8px; background: rgba(0,0,0,0.3); }

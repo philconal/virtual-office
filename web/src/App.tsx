@@ -1,9 +1,11 @@
 import { Canvas } from "@react-three/fiber";
 import { type Dispatch, Suspense, type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import {
-  connectEvents, createConnection, getAgents, getConnections, getEvents, getJSON, getPendingApprovals, login, sendTask,
-  TOKEN_KEY, type Connection,
+  connectEvents, createConnection, createWorkspace, getAgents, getConnections, getEvents, getJSON, getMe, getPendingApprovals,
+  inviteToken, login, logout, setWorkspace, TOKEN_KEY, WORKSPACE_KEY, type Connection, type Me,
 } from "./api";
+import { Invite } from "./Invite";
+import { Members } from "./Members";
 import { boxesFromLayout, type Box } from "./collision";
 import { buildGrid, type Grid } from "./navgrid";
 import { AgentPanel } from "./AgentPanel";
@@ -49,7 +51,65 @@ export function App() {
     window.addEventListener("vo:logout", out);
     return () => window.removeEventListener("vo:logout", out);
   }, []);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const change = () => setHash(location.hash);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  const invite = inviteToken(hash);
+  if (invite) return <Invite token={invite} onDone={() => { location.hash = ""; setToken(localStorage.getItem(TOKEN_KEY)); }} />;
   return token ? <OfficeView token={token} /> : <Login onLogin={() => setToken(localStorage.getItem(TOKEN_KEY))} />;
+}
+
+const switchTo = (id: string | null) => { setWorkspace(id); location.reload(); };
+
+function NewWorkspace() {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      switchTo((await createWorkspace(name.trim())).id);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      <input placeholder="Tên workspace mới" aria-label="Tên workspace mới" value={name} onChange={(e) => setName(e.target.value)} required />
+      <button className="send">Tạo workspace</button>
+      {error && <div className="error" role="alert">{error}</div>}
+    </form>
+  );
+}
+
+function OfficeView({ token }: { token: string }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const load = () => getMe().catch((e) => {
+      if (!localStorage.getItem(WORKSPACE_KEY)) throw e;
+      setWorkspace(null);
+      return getMe();
+    }).then(setMe, (e) => { setMe(null); setError(e.message); });
+    load();
+    window.addEventListener("vo:membership", load);
+    return () => window.removeEventListener("vo:membership", load);
+  }, [token]);
+  if (me) return <OfficeScene key={me.workspace.id} token={token} me={me} />;
+  if (!error) return <div className="app" />;
+  return (
+    <div className="app">
+      <div className="hud login">
+        <div className="title">Chưa có workspace</div>
+        <div className="error" role="alert">{error}</div>
+        <NewWorkspace />
+        <button className="send" onClick={() => { logout(); window.dispatchEvent(new Event("vo:logout")); }}>Đăng xuất</button>
+      </div>
+    </div>
+  );
 }
 
 function Login({ onLogin }: { onLogin: () => void }) {
@@ -84,13 +144,14 @@ function Login({ onLogin }: { onLogin: () => void }) {
   );
 }
 
-function OfficeView({ token }: { token: string }) {
+function OfficeScene({ token, me }: { token: string; me: Me }) {
+  const owner = me.workspace.role === "owner";
   const [kit, setKit] = useState<Kit | null>(null);
   const [kitError, setKitError] = useState("");
   const [state, dispatch] = useReducer(office, null);
   const [online, setOnline] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"office" | "builder">("office");
+  const [view, setView] = useState<"office" | "builder" | "members">("office");
   const [editing, setEditing] = useState<string | null>(null);
   const [feed, setFeed] = useState<OfficeEvent[]>([]);
   const positions = useRef<Positions>({});
@@ -125,6 +186,13 @@ function OfficeView({ token }: { token: string }) {
       </div>
     );
 
+  if (view === "members")
+    return (
+      <div className="app">
+        <Members onClose={() => setView("office")} />
+      </div>
+    );
+
   return (
     <div className="app">
       <Canvas camera={{ fov: 55, near: 0.05, far: 80 }} dpr={[1, 2]}>
@@ -144,6 +212,10 @@ function OfficeView({ token }: { token: string }) {
 
       <div className="hud top-left">
         <div className="title">Virtual Office <span className={`dot ${online ? "online" : "offline"}`} /></div>
+        <select aria-label="Workspace" value={me.workspace.id} onChange={(e) => switchTo(e.target.value)}>
+          {me.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </select>
+        <NewWorkspace />
         {kitError && <div className="error">Không tải được kit 3D: {kitError}</div>}
         {!online && <div className="muted">Chưa kết nối backend…</div>}
         {agents.map((a) => (
@@ -151,8 +223,9 @@ function OfficeView({ token }: { token: string }) {
             <span className={`dot ${a.status}`} /> {a.name} <span className="muted">· {STATUS_LABEL[a.status]}</span>
           </button>
         ))}
-        <button className="send" onClick={() => openBuilder(null)}>+ Agent mới</button>
-        <Connections />
+        {owner && <button className="send" onClick={() => openBuilder(null)}>+ Agent mới</button>}
+        {owner && <button className="send" onClick={() => setView("members")}>Thành viên</button>}
+        {owner && <Connections />}
         <div className="muted hint">WASD: đi · chuột: xoay · cuộn: zoom · click agent: giao việc</div>
       </div>
 
@@ -161,7 +234,7 @@ function OfficeView({ token }: { token: string }) {
         onGo={(p) => walkRef.current?.(p)} />}
 
       {current && <AgentPanel key={current.id} agent={current} online={online} onClose={() => setSelected(null)}
-        onRefresh={() => loadApprovals(dispatch)} onEdit={() => openBuilder(current.id)} />}
+        onRefresh={() => loadApprovals(dispatch)} onEdit={owner ? () => openBuilder(current.id) : undefined} />}
     </div>
   );
 }

@@ -52,7 +52,7 @@ function TaskLog({ taskId, live, busy, empty, online }: { taskId: string | null;
 }
 
 export function AgentPanel({ agent, online, onClose, onRefresh, onEdit }: {
-  agent: AgentView; online: boolean; onClose: () => void; onRefresh: () => void; onEdit: () => void;
+  agent: AgentView; online: boolean; onClose: () => void; onRefresh: () => void; onEdit?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("work");
   const [text, setText] = useState("");
@@ -143,7 +143,7 @@ export function AgentPanel({ agent, online, onClose, onRefresh, onEdit }: {
           <div className="muted">{agent.role}</div>
         </div>
         <div className="panel-actions">
-          <button className="edit" onClick={onEdit} aria-label={`Sửa ${agent.name}`}>Sửa</button>
+          {onEdit && <button className="edit" onClick={onEdit} aria-label={`Sửa ${agent.name}`}>Sửa</button>}
           <button className="close" onClick={onClose} aria-label="Đóng">×</button>
         </div>
       </div>

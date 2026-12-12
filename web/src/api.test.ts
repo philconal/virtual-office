@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { connectEvents, createConnection, decideApproval, eventsUrl, getAgents, login, sendTask, TOKEN_KEY } from "./api";
+import { connectEvents, createConnection, decideApproval, eventsUrl, getAgents, login, sendTask, TOKEN_KEY, WORKSPACE_KEY } from "./api";
 
 let store: Map<string, string>;
 let logouts: number;
@@ -149,6 +149,41 @@ test("dispose clears the pending reconnect timer", async () => {
   expect(vi.getTimerCount()).toBe(1);
   dispose();
   expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(sockets).toHaveLength(1);
+});
+
+test("requests carry X-Workspace-Id from localStorage", async () => {
+  store.set(TOKEN_KEY, "t");
+  store.set(WORKSPACE_KEY, "w1");
+  const fetch = reply(200, []);
+  vi.stubGlobal("fetch", fetch);
+  await getAgents();
+  expect((fetch.mock.calls[0][1]?.headers as Record<string, string>)["X-Workspace-Id"]).toBe("w1");
+});
+
+test("events url carries workspace", () => {
+  store.set(WORKSPACE_KEY, "w 1");
+  expect(eventsUrl({ protocol: "http:", host: "x.dev" }, "t")).toBe("ws://x.dev/ws?token=t&workspace=w%201");
+});
+
+test("403 shows permission message without logging out", async () => {
+  store.set(TOKEN_KEY, "t");
+  vi.stubGlobal("fetch", reply(403, { error: "Bạn không có quyền thực hiện thao tác này" }));
+  await expect(createConnection({ name: "gh", token: "x" })).rejects.toThrow("Bạn không có quyền thực hiện thao tác này");
+  expect(store.get(TOKEN_KEY)).toBe("t");
+  expect(logouts).toBe(0);
+});
+
+test("closed socket after a 403 stops reconnecting and signals membership loss", async () => {
+  vi.useFakeTimers();
+  store.set(TOKEN_KEY, "t");
+  let lost = 0;
+  (window as unknown as EventTarget).addEventListener("vo:membership", () => lost++);
+  vi.stubGlobal("fetch", reply(403, { error: "Người dùng chưa có workspace" }));
+  connectEvents("t", () => {}, () => {});
+  sockets[0].onclose?.();
+  await vi.waitFor(() => expect(lost).toBe(1));
   await vi.advanceTimersByTimeAsync(2000);
   expect(sockets).toHaveLength(1);
 });
