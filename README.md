@@ -98,6 +98,9 @@ Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / 
 read-only mount at `/workspace`), `web` (Vite dev server, proxies `/api` and `/ws` to the backend).
 `docker compose down` stops everything and keeps the data.
 
+Two backend instances (events and presence fan out through Postgres LISTEN/NOTIFY):
+`API_URL=http://caddy:8080 docker compose --profile scale up --scale backend=2` (Caddy round-robins; also on :8090).
+
 ### Models
 
 An agent's `model` column picks its LLM: `ollama:<name>`, `anthropic:<name>` or `demo` (scripted, no LLM, but it

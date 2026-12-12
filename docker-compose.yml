@@ -24,7 +24,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8080-8089:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,6 +33,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["scale"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
 
   worker:
     build: ./agent-runtime
@@ -57,7 +68,7 @@ services:
     working_dir: /app/web
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     environment:
-      API_URL: http://backend:8080
+      API_URL: ${API_URL:-http://backend:8080}
     volumes:
       - .:/app
       - web_node_modules:/app/web/node_modules
