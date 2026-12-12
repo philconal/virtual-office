@@ -8,6 +8,7 @@ const SEAT_REACH = 0.6;
 const STEP = 0.025;
 
 const inside = ([x, z]: P, b: Box) => x > b.x[0] && x < b.x[1] && z > b.z[0] && z < b.z[1];
+const thin = (b: Box, cell: number) => b.x[1] - b.x[0] < cell || b.z[1] - b.z[0] < cell;
 const grow = (b: Box, r: number): Box => ({ x: [b.x[0] - r, b.x[1] + r], z: [b.z[0] - r, b.z[1] + r] });
 
 export function buildGrid(layout: Layout, items: Record<string, { size_m: { x: number; y: number; z: number } }>, cell = 0.25, inflate = 0.25): Grid {
@@ -51,7 +52,7 @@ function seatCells(g: Grid, allow: P[]) {
       const ix = (c % g.w) + dx, iz = Math.floor(c / g.w) + dz;
       if (ix < 0 || iz < 0 || ix >= g.w || iz >= g.h) continue;
       const i = iz * g.w + ix, q = centre(g, i);
-      if (Math.hypot(q[0] - p[0], q[1] - p[1]) <= SEAT_REACH && !g.boxes.some((b) => !own.includes(b) && inside(q, b))) open.add(i);
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) <= SEAT_REACH && !g.boxes.some((b) => !own.includes(b) && inside(q, thin(b, g.cell) ? grow(b, g.cell / 2) : b))) open.add(i);
     }
   }
   return open;
@@ -93,7 +94,7 @@ export function findPathRaw(g: Grid, from: P, to: P, allow: P[] = []): P[] | nul
   const ok = (i: number) => i >= 0 && (g.free[i] === 1 || open.has(i));
   const s = cellOf(g, from), t = cellOf(g, to);
   if (!ok(s) || !ok(t)) return null;
-  const cost = new Float32Array(g.free.length).fill(Infinity), prev = new Int32Array(g.free.length).fill(-1);
+  const cost = new Float64Array(g.free.length).fill(Infinity), prev = new Int32Array(g.free.length).fill(-1);
   const done = new Uint8Array(g.free.length);
   const tx = t % g.w, tz = Math.floor(t / g.w);
   const heur = (i: number) => {

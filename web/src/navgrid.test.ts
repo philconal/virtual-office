@@ -83,6 +83,10 @@ describe("navgrid on a synthetic room", () => {
     const path = findPath(g, [0.5, 0.5], [3.5, 0.5])!;
     expect(path.some((p) => p[1] > 3)).toBe(true);
   });
+  it("a start next to a thin wall does not open a way through it", () => {
+    const path = findPath(g, [1.7, 0.5], [2.3, 0.5], [[1.7, 0.5], [2.3, 0.5]])!;
+    expect(path.some((p) => p[1] > 3)).toBe(true);
+  });
   it("returns null when the wall seals the room", () => {
     const sealed = buildGrid({ ...room, walls: [{ x: [1.95, 2.05], z: [-1, 5] }] }, {});
     expect(findPath(sealed, [0.5, 0.5], [3.5, 0.5])).toBeNull();
