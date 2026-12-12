@@ -12,7 +12,17 @@ Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`,
    - đổi 4 package `virtual-office-{backend,worker,web,kit}` sang Public trong GitHub (Package settings);
    - hoặc `docker login ghcr.io -u <user>` với PAT chỉ có `read:packages`.
 4. `./deploy.sh all <sha>` (sha có đủ image của mọi service trên GHCR, hoặc `latest`). Lệnh này tạo `tags.env`.
-   Bản cài cũ còn `.tag`: chạy lệnh này một lần rồi xoá `.tag`.
+
+### Chuyển từ bản deploy một tag (`.tag`) sang deploy theo service
+
+Làm tay một lần ngay sau khi merge PR tách deploy. Trước lần chạy này, cả 5 job CD đều lỗi (`tags.env missing`, compose mới
+cần `edge` và `kit`).
+
+1. Chờ mọi workflow của commit merge xanh: commit đó đổi mọi thư mục nên có đủ 4 image cùng sha.
+2. Trên VPS: `git fetch && git checkout <sha merge> && deploy/deploy.sh all <sha merge>`. Lệnh tạo `tags.env`, đổi service
+   `caddy` cũ thành `edge` + `web` + `kit` (volume `caddy_data` giữ nguyên chứng chỉ), rồi xoá `.tag`.
+3. Lỗi ở bước 2 thì chưa có `tags.env` cũ để quay về: khôi phục bằng bản cũ,
+   `git checkout <sha cũ trong .tag> && deploy/deploy.sh <sha cũ>` (script cũ nhận một tham số).
 
 ## Deploy và rollback
 
@@ -21,9 +31,15 @@ Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`,
 - Rollback tự động: health không xanh thì script ghi lại tag cũ, dựng lại service đó và thoát mã 1.
 - `edge` (Caddy biên: TLS, header bảo mật, chặn `/internal/*`, định tuyến `/kit/*` tới `kit`, `/api`, `/ws` tới `backend`, còn lại tới `web`) chạy image `caddy:2` với
   `Caddyfile` mount từ `deploy/`, không có tag. Sau khi đổi `Caddyfile`: `./deploy.sh edge <sha>` kiểm cú pháp rồi mới tạo lại
-  container (chứng chỉ ở volume `caddy_data` giữ nguyên). Deploy `web` không động tới `edge`.
+  container, và chỉ tạo lại khi `Caddyfile` thật sự khác bản container đang chạy (tạo lại làm rớt mọi WebSocket). Sau khi tạo
+  lại, script gọi `https://<DOMAIN>/actuator/health` qua edge; không 2xx trong 120 s thì dựng lại bằng `Caddyfile` cũ và thoát
+  mã 1 (file trên đĩa vẫn là bản mới đã commit: sửa rồi deploy lại). Chứng chỉ ở volume `caddy_data` giữ nguyên. Deploy `web`
+  không động tới `edge`.
 - Deploy tất cả: `./deploy.sh all <sha>` ghi cùng một tag cho mọi service, chờ health của tất cả; lỗi thì trả lại `tags.env` cũ.
-- Rollback tay: `./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
+- Script bỏ qua (thoát 0) khi tag mới là commit cũ hơn tag đang chạy, để "Re-run jobs" một run CD cũ không âm thầm lùi
+  phiên bản. Rollback có chủ đích: `FORCE=1 ./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
+- Tag chỉ nhận `[A-Za-z0-9_.-]`. Tag `latest` luôn được kéo lại từ GHCR.
+- Mọi lần chạy `deploy.sh` (tay hay CD) xếp hàng bằng `flock` trên `deploy/.lock`.
 - Thứ tự khi đổi API nội bộ: deploy backend trước worker.
 - Migration Flyway chạy khi backend khởi động, nên mọi migration phải tương thích ngược một phiên bản (chỉ thêm cột/bảng, đổi tên qua 2 lần deploy), nếu không rollback sẽ hỏng.
 - Xem trạng thái và log: `dc ps`, `dc logs -f --tail=100 backend`.
@@ -50,7 +66,7 @@ Các lần deploy xếp hàng bằng `flock deploy/.lock` trên VPS. Chưa đặ
 - Bản clone trên VPS nằm ở trạng thái detached HEAD ở `main` của lần deploy gần nhất. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
 - Đổi compose của một service (env, volume) chỉ có hiệu lực ở lần deploy kế tiếp của service đó; `postgres`, `backup` không có
   workflow riêng: sau khi `edge.yml` chạy xong thì `dc up -d postgres backup`.
-- Rollback tay khi đã có CD: `deploy/deploy.sh <service> <sha cũ>` (tag cũ xem ở `tags.env` hoặc lịch sử run của workflow).
+- Rollback tay khi đã có CD: `FORCE=1 deploy/deploy.sh <service> <sha cũ>` (tag cũ xem ở `tags.env` hoặc lịch sử run của workflow).
 - Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
 
 ## Giám sát

@@ -9,4 +9,5 @@ __pycache__/
 deploy/.env
 deploy/tags.env*
 deploy/.lock
+deploy/Caddyfile.deployed
 deploy/backups/

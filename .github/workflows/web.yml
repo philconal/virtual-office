@@ -2,9 +2,9 @@ name: web
 
 on:
   push:
-    paths: [web/**, .github/workflows/web.yml]
+    paths: [web/**, blender/out/kit/**, .github/workflows/web.yml]
   pull_request:
-    paths: [web/**, .github/workflows/web.yml]
+    paths: [web/**, blender/out/kit/**, .github/workflows/web.yml]
 
 jobs:
   test:
