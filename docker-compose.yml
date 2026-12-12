@@ -33,5 +33,21 @@ services:
       timeout: 3s
       retries: 20
 
+  web:
+    image: node:24-alpine
+    working_dir: /app/web
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      API_URL: http://backend:8080
+    volumes:
+      - .:/app
+      - web_node_modules:/app/web/node_modules
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  web_node_modules:
