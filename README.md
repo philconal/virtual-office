@@ -1,8 +1,19 @@
-# Virtual Office
+# Virtual Office (moved)
 
-[![backend](https://github.com/philconal/virtual-office/actions/workflows/backend.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/backend.yml) [![worker](https://github.com/philconal/virtual-office/actions/workflows/worker.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/worker.yml) [![web](https://github.com/philconal/virtual-office/actions/workflows/web.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/web.yml) [![kit](https://github.com/philconal/virtual-office/actions/workflows/kit.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/kit.yml) [![edge](https://github.com/philconal/virtual-office/actions/workflows/edge.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/edge.yml)
+> **This repo is archived.** Virtual Office now lives in three independent repos:
+>
+> | Repo | Contents |
+> |---|---|
+> | [virtual-office-backend](https://github.com/philconal/virtual-office-backend) | Spring Boot API + Python worker; production setup of the API host in `deploy/` (edge Caddy, Postgres, backups, `deploy.sh`); all docs in `docs/` (runbook, specs, plans, roadmap) |
+> | [virtual-office-web](https://github.com/philconal/virtual-office-web) | browser app (React Three Fiber); its own Caddy + TLS and `deploy/` |
+> | [virtual-office-kit](https://github.com/philconal/virtual-office-kit) | 3D office kit (Blender, CC0 assets); publishes `ghcr.io/philconal/vo-kit`, which the backend embeds and serves under `/kit` |
+>
+> Each repo builds, tests and deploys itself. Deploy and operations: `docs/runbook.md` in virtual-office-backend.
+> Images are now `ghcr.io/philconal/vo-{backend,worker,web,kit}`; the old `virtual-office-*` packages are no longer updated.
 
-3D virtual office with AI agents. Work in progress: office props are being built first.
+Below is the README as it was at the time of the move.
+
+---
 
 ## Office kit (Blender + Python)
 
