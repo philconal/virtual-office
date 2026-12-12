@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initState, reduce, seatFor, type OfficeEvent } from "./officeState";
+import { initState, reduce, seatFor, withApprovals, type OfficeEvent } from "./officeState";
 
 const agents = [
   { id: "assistant", name: "Conal Assistant", role: "lead", avatar: "robot" as const, status: "idle" as const },
@@ -50,6 +50,41 @@ describe("reduce", () => {
     s = reduce(s, ev("AGENT_MESSAGE", "ghost", { text: "boo" }));
     expect(Object.keys(s.agents)).toEqual(["assistant", "coding"]);
   });
+
+  it("APPROVAL_REQUESTED sets pendingApproval and waiting", () => {
+    const args = { owner: "o", repo: "r", pullNumber: 1 };
+    const s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.create_pull_request_review", args }));
+    expect(s.agents.coding.status).toBe("waiting");
+    expect(s.agents.coding.pendingApproval).toEqual({
+      approvalId: "a1", tool: "github.create_pull_request_review", args, argsPreview: JSON.stringify(args),
+    });
+  });
+
+  it("APPROVAL_DECIDED clears pendingApproval", () => {
+    let s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.x", args: {} }));
+    s = reduce(s, ev("APPROVAL_DECIDED", "coding", { approvalId: "other", decision: "approve" }));
+    expect(s.agents.coding.pendingApproval?.approvalId).toBe("a1");
+    s = reduce(s, ev("APPROVAL_DECIDED", null, { approvalId: "a1", decision: "approve" }));
+    expect(s.agents.coding.pendingApproval).toBeNull();
+  });
+
+  it("args preview is truncated to 2000 chars in the card model", () => {
+    const diff = "x".repeat(1_000_000);
+    const s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.x", args: { diff } }));
+    const card = s.agents.coding.pendingApproval!;
+    expect(card.argsPreview).toHaveLength(2000);
+    expect(card.argsPreview.startsWith('{"diff":"xxx')).toBe(true);
+    expect((card.args as { diff: string }).diff).toHaveLength(1_000_000);
+  });
+
+  it("seeds pending approvals from the API and drops stale ones", () => {
+    let s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "assistant", { approvalId: "old", tool: "github.x", args: {} }));
+    s = withApprovals(s, [
+      { id: "a2", agentId: "coding", taskId: "t1", tool: "github.y", args: { a: 1 }, argsPreview: '{"a":1}', createdAt: "2026-12-12T00:00:00Z" },
+    ]);
+    expect(s.agents.assistant.pendingApproval).toBeNull();
+    expect(s.agents.coding.pendingApproval).toEqual({ approvalId: "a2", tool: "github.y", args: { a: 1 }, argsPreview: '{"a":1}' });
+  });
 });
 
 describe("seatFor", () => {
@@ -63,6 +98,7 @@ describe("seatFor", () => {
   it("sends working agents to their desk and idle ones to the lounge", () => {
     expect(seatFor(1, "working", seats)?.id).toBe("workspace-2");
     expect(seatFor(1, "idle", seats)?.id).toBe("lounge-2");
+    expect(seatFor(1, "waiting", seats)?.id).toBe("workspace-2");
   });
 
   it("returns undefined when there are more agents than seats", () => {

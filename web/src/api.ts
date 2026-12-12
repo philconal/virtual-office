@@ -1,4 +1,4 @@
-import type { Agent, OfficeEvent } from "./officeState";
+import type { Agent, Approval, OfficeEvent } from "./officeState";
 
 export const TOKEN_KEY = "vo.token";
 
@@ -41,6 +41,33 @@ export async function sendTask(agentId: string, text: string): Promise<void> {
     body: JSON.stringify({ text }),
   });
   if (!r.ok) throw new Error(`Gửi việc thất bại (${r.status})`);
+}
+
+export const getPendingApprovals = () => getJSON<Approval[]>("/api/approvals?status=pending");
+
+export async function decideApproval(id: string, decision: "approve" | "reject", reason?: string): Promise<void> {
+  const r = await request(`/api/approvals/${id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision, reason }),
+  });
+  if (r.status === 409) throw new Error("Yêu cầu này đã được xử lý");
+  if (!r.ok) throw new Error(`Gửi quyết định thất bại (${r.status})`);
+}
+
+export type Connection = { id: string; kind: string; name: string; meta: { login?: string }; toolCount: number; createdAt: string };
+
+export const getConnections = () => getJSON<Connection[]>("/api/connections");
+
+export async function createConnection(c: { name: string; token: string }): Promise<Connection> {
+  const r = await request("/api/connections", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "github", ...c }),
+  });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(body?.error ?? `Thêm kết nối thất bại (${r.status})`);
+  return body;
 }
 
 export const eventsUrl = (loc: { protocol: string; host: string }, token: string) =>

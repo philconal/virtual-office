@@ -10,6 +10,7 @@
 .agent-row:hover, .agent-row.selected { background: rgba(255,255,255,0.08); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8d8a83; vertical-align: middle; }
 .dot.working { background: #f2b544; box-shadow: 0 0 6px #f2b544; }
+.dot.waiting { background: #6fa8ff; box-shadow: 0 0 6px #6fa8ff; }
 .dot.idle, .dot.online { background: #5ccf86; }
 .dot.offline { background: #ff6b5b; }
 .tag { white-space: nowrap; pointer-events: none; padding: 2px 8px; border-radius: 10px; font-size: 12px;
@@ -30,3 +31,10 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
   border-radius: 8px; padding: 8px; font: inherit; }
 .send { border: 0; border-radius: 8px; padding: 9px; background: #f2b544; color: #1c1d1f; font-weight: 600; cursor: pointer; }
 .send:disabled { opacity: 0.5; cursor: default; }
+.send.reject { background: #ff8a7a; }
+.connections { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+.section { font-weight: 600; }
+.approval { display: flex; flex-direction: column; gap: 6px; padding: 9px; border-radius: 8px; background: rgba(111,168,255,0.12); }
+.approval pre { max-height: 160px; overflow: auto; margin: 6px 0 0; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+.approval-actions { display: flex; gap: 6px; }
+.approval-actions .send { flex: 1; }

@@ -121,6 +121,24 @@ Worker environment (set in `docker-compose.yml`, the optional ones come from `.e
 `OLLAMA_BASE_URL` (default `http://host.docker.internal:11434`), `ANTHROPIC_API_KEY` (optional), `WORKSPACE_ROOT`
 (`/workspace`), `WORKER_CONCURRENCY` (default 4).
 
+### GitHub tools and approvals
+
+The backend stores GitHub tokens encrypted with `MASTER_KEY` (base64 of exactly 32 bytes; a wrong length stops it from
+starting). Add it to `.env` before `docker compose up`:
+
+```bash
+MASTER_KEY=$(openssl rand -base64 32)
+```
+
+Create a fine-grained personal access token on GitHub (Settings → Developer settings → Fine-grained tokens), limited
+to the repos the agents may touch, with **Contents: Read** and **Pull requests: Read and write**. Paste it under
+"Kết nối" in the web sidebar; the list then shows the GitHub login and how many tools the connection offers. The token
+is never sent back by the API.
+
+Read-only GitHub tools run on their own. Tools with side effects (for example a PR review) pause the agent: it stands
+at its desk and an approval card appears in its panel; "Phê duyệt" runs the tool, "Từ chối" (with an optional reason)
+tells the agent it was rejected.
+
 Web without Docker: `cd web && npm install && npm run dev` proxies to `http://localhost:8080` (override with `API_URL`).
 
 Tests: `cd backend && mvn verify` (Testcontainers, needs Docker), `cd web && npm test`, `cd agent-runtime && uv run pytest`.
