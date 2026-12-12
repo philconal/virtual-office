@@ -60,6 +60,11 @@ describe("reduce", () => {
     });
   });
 
+  it("APPROVAL_REQUESTED uses the server preview when large args are omitted", () => {
+    const s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a2", tool: "github.x", argsPreview: "{\"diff\":\"…" }));
+    expect(s.agents.coding.pendingApproval?.argsPreview).toBe("{\"diff\":\"…");
+  });
+
   it("APPROVAL_DECIDED clears pendingApproval", () => {
     let s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.x", args: {} }));
     s = reduce(s, ev("APPROVAL_DECIDED", "coding", { approvalId: "other", decision: "approve" }));
