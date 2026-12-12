@@ -60,7 +60,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       # repo the Coding Agent reads (read-only); the worker refuses .env files inside it
-      - ${WORKSPACE_DIR:-.}:/workspace:ro
+      - ${WORKSPACE_DIR:-../virtual-office-backend}:/workspace:ro
     depends_on:
       backend:
         condition: service_healthy

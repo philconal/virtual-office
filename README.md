@@ -40,8 +40,8 @@ docker compose up -d --build
 Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Services:
 `postgres` (data in the `pgdata` volume), `backend` on :8080 (built from `../virtual-office-backend/backend`), `worker`
 (built from `../virtual-office-backend/agent-runtime`; runs the agents and reads one repo through a read-only mount at
-`/workspace`: this one by default, set `WORKSPACE_DIR=../virtual-office-backend` (or any path) in `.env` to point the
-Coding Agent elsewhere; it refuses to read `.env` files), `web` (Vite dev server on `../virtual-office-web`, proxies
+`/workspace`: `../virtual-office-backend` by default, set `WORKSPACE_DIR=<path>` in `.env` to point the Coding Agent
+elsewhere; it refuses to read `.env` files), `web` (Vite dev server on `../virtual-office-web`, proxies
 `/api` and `/ws` to the backend and serves `../virtual-office-kit/out/kit` under `/kit`).
 `docker compose down` stops everything and keeps the data.
 

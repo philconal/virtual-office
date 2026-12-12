@@ -38,7 +38,7 @@ if [ "$svc" = all ]; then
   exit
 fi
 
-[ -f tags.env ] || { echo "tags.env missing: run deploy.sh all <sha> first" >&2; exit 1; }
+[ -f tags.env ] || { echo "tags.env missing: run deploy.sh all latest first" >&2; exit 1; }
 
 if [ "$svc" = edge ]; then
   # edge chạy caddy:2, không có tag riêng, giữ TLS và mọi WebSocket: chỉ tạo lại container khi Caddyfile khác bản đã
@@ -73,8 +73,14 @@ fi
 v=$(var "$svc")
 old=$(sed -n "s/^$v=//p" tags.env)
 is_commit() { git cat-file -e "$1^{commit}" 2>/dev/null; }
+# sha của backend/worker/web/kit không có trong repo này: hỏi compare API công khai của repo service đó (worker ở repo backend);
+# lỗi mạng, 404, old=latest thì coi như không cũ hơn và deploy như thường.
+# không dùng grep -q: grep thoát sớm làm curl dính SIGPIPE, pipefail biến kết quả "behind" thành lỗi
+repo=virtual-office-$([ "$svc" = worker ] && echo backend || echo "$svc")
+gh_behind() { curl -fsS --max-time 10 "https://api.github.com/repos/philconal/$repo/compare/$old...$new" 2>/dev/null | grep '"status": *"behind"' >/dev/null; }
 # chạy lại một run CD cũ không được âm thầm lùi phiên bản; rollback có chủ đích thì FORCE=1
-if [ -z "${FORCE:-}" ] && [ "$new" != "$old" ] && is_commit "$new" && is_commit "$old" && git merge-base --is-ancestor "$new" "$old"; then
+if [ -z "${FORCE:-}" ] && [ "$new" != "$old" ] &&
+  { { is_commit "$new" && is_commit "$old" && git merge-base --is-ancestor "$new" "$old"; } || gh_behind; }; then
   echo "skip $svc $new: older than running $old (FORCE=1 to roll back)"
   exit 0
 fi
