@@ -4,7 +4,6 @@
  "category": "plants",
  "glb": "items/potted_plant_04/potted_plant_04.glb",
  "blend": "items/potted_plant_04/potted_plant_04.blend",
- "glb_ktx2": "items/potted_plant_04/potted_plant_04.ktx2.glb",
  "thumbnail": "items/potted_plant_04/thumbnail.png",
  "size_m": {
   "x": 0.168,

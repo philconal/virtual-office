@@ -8,7 +8,6 @@
    "category": "people",
    "glb": "items/CH_Agent/CH_Agent.glb",
    "blend": "items/CH_Agent/CH_Agent.blend",
-   "glb_ktx2": "items/CH_Agent/CH_Agent.ktx2.glb",
    "thumbnail": "items/CH_Agent/thumbnail.png",
    "size_m": {
     "x": 0.617,
@@ -564,7 +563,6 @@
    "category": "plants",
    "glb": "items/calathea_orbifolia_01_a/calathea_orbifolia_01_a.glb",
    "blend": "items/calathea_orbifolia_01_a/calathea_orbifolia_01_a.blend",
-   "glb_ktx2": "items/calathea_orbifolia_01_a/calathea_orbifolia_01_a.ktx2.glb",
    "thumbnail": "items/calathea_orbifolia_01_a/thumbnail.png",
    "size_m": {
     "x": 0.601,
@@ -587,7 +585,6 @@
    "category": "plants",
    "glb": "items/calathea_orbifolia_01_b/calathea_orbifolia_01_b.glb",
    "blend": "items/calathea_orbifolia_01_b/calathea_orbifolia_01_b.blend",
-   "glb_ktx2": "items/calathea_orbifolia_01_b/calathea_orbifolia_01_b.ktx2.glb",
    "thumbnail": "items/calathea_orbifolia_01_b/thumbnail.png",
    "size_m": {
     "x": 0.347,
@@ -610,7 +607,6 @@
    "category": "plants",
    "glb": "items/calathea_orbifolia_01_c/calathea_orbifolia_01_c.glb",
    "blend": "items/calathea_orbifolia_01_c/calathea_orbifolia_01_c.blend",
-   "glb_ktx2": "items/calathea_orbifolia_01_c/calathea_orbifolia_01_c.ktx2.glb",
    "thumbnail": "items/calathea_orbifolia_01_c/thumbnail.png",
    "size_m": {
     "x": 0.375,
@@ -633,7 +629,6 @@
    "category": "plants",
    "glb": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.glb",
    "blend": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.blend",
-   "glb_ktx2": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.ktx2.glb",
    "thumbnail": "items/calathea_orbifolia_01_d/thumbnail.png",
    "size_m": {
     "x": 0.226,
@@ -656,7 +651,6 @@
    "category": "plants",
    "glb": "items/calathea_orbifolia_01_e/calathea_orbifolia_01_e.glb",
    "blend": "items/calathea_orbifolia_01_e/calathea_orbifolia_01_e.blend",
-   "glb_ktx2": "items/calathea_orbifolia_01_e/calathea_orbifolia_01_e.ktx2.glb",
    "thumbnail": "items/calathea_orbifolia_01_e/thumbnail.png",
    "size_m": {
     "x": 0.213,
@@ -679,7 +673,6 @@
    "category": "plants",
    "glb": "items/ceramic_vase_02/ceramic_vase_02.glb",
    "blend": "items/ceramic_vase_02/ceramic_vase_02.blend",
-   "glb_ktx2": "items/ceramic_vase_02/ceramic_vase_02.ktx2.glb",
    "thumbnail": "items/ceramic_vase_02/thumbnail.png",
    "size_m": {
     "x": 0.218,
@@ -702,7 +695,6 @@
    "category": "plants",
    "glb": "items/pachira_aquatica_01_a/pachira_aquatica_01_a.glb",
    "blend": "items/pachira_aquatica_01_a/pachira_aquatica_01_a.blend",
-   "glb_ktx2": "items/pachira_aquatica_01_a/pachira_aquatica_01_a.ktx2.glb",
    "thumbnail": "items/pachira_aquatica_01_a/thumbnail.png",
    "size_m": {
     "x": 0.744,
@@ -726,7 +718,6 @@
    "category": "plants",
    "glb": "items/pachira_aquatica_01_b/pachira_aquatica_01_b.glb",
    "blend": "items/pachira_aquatica_01_b/pachira_aquatica_01_b.blend",
-   "glb_ktx2": "items/pachira_aquatica_01_b/pachira_aquatica_01_b.ktx2.glb",
    "thumbnail": "items/pachira_aquatica_01_b/thumbnail.png",
    "size_m": {
     "x": 0.503,
@@ -750,7 +741,6 @@
    "category": "plants",
    "glb": "items/pachira_aquatica_01_c/pachira_aquatica_01_c.glb",
    "blend": "items/pachira_aquatica_01_c/pachira_aquatica_01_c.blend",
-   "glb_ktx2": "items/pachira_aquatica_01_c/pachira_aquatica_01_c.ktx2.glb",
    "thumbnail": "items/pachira_aquatica_01_c/thumbnail.png",
    "size_m": {
     "x": 0.975,
@@ -774,7 +764,6 @@
    "category": "plants",
    "glb": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.glb",
    "blend": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.blend",
-   "glb_ktx2": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.ktx2.glb",
    "thumbnail": "items/pachira_aquatica_01_d/thumbnail.png",
    "size_m": {
     "x": 1.054,
@@ -798,7 +787,6 @@
    "category": "plants",
    "glb": "items/potted_plant_04/potted_plant_04.glb",
    "blend": "items/potted_plant_04/potted_plant_04.blend",
-   "glb_ktx2": "items/potted_plant_04/potted_plant_04.ktx2.glb",
    "thumbnail": "items/potted_plant_04/thumbnail.png",
    "size_m": {
     "x": 0.168,

@@ -1,12 +1,12 @@
 // The 3D office: Blender kit props, the walking player and the agent avatars.
 import { Environment, Html, OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { Component, createContext, use, useContext, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import { Group, Object3D, Vector3 } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import type { GLTFLoader, OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
-import { assetUrl, detectKtx2, type KitItem } from "./assets";
+import { assetUrl, detectKtx2, disableKtx2, type KitItem } from "./assets";
 import { avatarId, tintShirt } from "./avatar";
 import { move, type Box } from "./collision";
 import { ZONE_LABEL } from "./minimap";
@@ -26,16 +26,37 @@ export type WalkTo = (p: [number, number]) => void;
 
 export const KitItems = createContext<Record<string, KitItem>>({});
 let ktx2Loader: KTX2Loader | undefined;
+let ktx2Ready: Promise<boolean> | undefined;
 
 function useKitGLTF(id: string) {
   const gl = useThree((s) => s.gl);
   const item = useContext(KitItems)[id] ?? { glb: `items/${id}/${id}.glb` };
-  const ktx2 = useMemo(() => detectKtx2(gl), [gl]);
-  return useGLTF(assetUrl(item, ktx2), true, true, (loader: GLTFLoader) => {
-    ktx2Loader ??= new KTX2Loader().setTranscoderPath("/basis/").detectSupport(gl);
-    loader.setKTX2Loader(ktx2Loader as never);
-  });
+  const loader = (ktx2Loader ??= new KTX2Loader().detectSupport(gl));
+  ktx2Ready ??= detectKtx2(gl)
+    ? loader.init().then(() => true, () => {
+      disableKtx2();
+      return false;
+    })
+    : Promise.resolve(false);
+  const ktx2 = use(ktx2Ready) && detectKtx2(gl);
+  return useGLTF(assetUrl(item, ktx2), true, true, (l: GLTFLoader) => l.setKTX2Loader(loader as never));
 }
+
+export class KitBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: !disableKtx2() };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function Preload({ id }: { id: string }) {
+  useKitGLTF(id);
+  return null;
+}
+
 const SPEED = 2.2; // m/s
 const RADIUS = 0.25;
 const WALK_SPEED = 1.2;
@@ -81,6 +102,7 @@ export function Office({ layout, room }: { layout: Layout; room: Box }) {
   return (
     <>
       <Shell id={layout.shell} room={room} />
+      <Preload id="CH_Robot" />
       {Object.entries(layout.zones).map(([k, z]) => (
         <Html key={k} position={[(z.x[0] + z.x[1]) / 2, 0.05, (z.z[0] + z.z[1]) / 2]} center distanceFactor={9} className="zone-label">
           {ZONE_LABEL[k] ?? k}

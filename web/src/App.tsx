@@ -13,7 +13,7 @@ import { Builder } from "./Builder";
 import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
 import { boundsOf } from "./minimap";
 import { Minimap } from "./MinimapView";
-import { AgentAvatar, KitItems, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
+import { AgentAvatar, KitBoundary, KitItems, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
 import type { KitItem } from "./assets";
 import { OtherUsers } from "./OtherUsers";
 import { reducePresence, throttle10Hz, type PresenceFeed, type Pose } from "./presence";
@@ -220,19 +220,21 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
   return (
     <div className="app">
       <Canvas camera={{ fov: 55, near: 0.05, far: 80 }} dpr={[1, 2]}>
-        <Suspense fallback={null}>
-          {kit && (
-            <KitItems.Provider value={kit.items}>
-              <Office layout={kit.layout} room={kit.room} />
-              <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={onMove} />
-              <OtherUsers feed={presence} />
-              {agents.map((a) => (
-                <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
-                  selected={a.id === selected} onSelect={setSelected} positions={positions} />
-              ))}
-            </KitItems.Provider>
-          )}
-        </Suspense>
+        <KitBoundary>
+          <Suspense fallback={null}>
+            {kit && (
+              <KitItems.Provider value={kit.items}>
+                <Office layout={kit.layout} room={kit.room} />
+                <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={onMove} />
+                <OtherUsers feed={presence} />
+                {agents.map((a) => (
+                  <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
+                    selected={a.id === selected} onSelect={setSelected} positions={positions} />
+                ))}
+              </KitItems.Provider>
+            )}
+          </Suspense>
+        </KitBoundary>
       </Canvas>
 
       <div className="hud top-left">
