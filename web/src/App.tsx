@@ -157,7 +157,7 @@ function OfficeView({ token }: { token: string }) {
       {kit && <Minimap layout={kit.layout} bounds={kit.room} positions={positions} selected={selected} shifted={!!current}
         onGo={(p) => walkRef.current?.(p)} />}
 
-      {current && <AgentPanel key={current.id} agent={current} onClose={() => setSelected(null)}
+      {current && <AgentPanel key={current.id} agent={current} online={online} onClose={() => setSelected(null)}
         onRefresh={() => loadApprovals(dispatch)} onEdit={() => openBuilder(current.id)} />}
     </div>
   );

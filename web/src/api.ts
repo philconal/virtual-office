@@ -134,7 +134,10 @@ export const getTasks = (agent: string, older?: TaskView) =>
   getJSON<TaskView[]>(`/api/tasks?agent=${encodeURIComponent(agent)}&limit=${TASK_PAGE}` +
     (older ? `&before=${encodeURIComponent(older.createdAt)}&beforeId=${older.id}` : ""));
 
-export const getTaskEvents = (id: string) => getJSON<OfficeEvent[]>(`/api/tasks/${id}/events`);
+export const EVENT_PAGE = 500;
+
+export const getTaskEvents = (id: string, after = 0) =>
+  getJSON<OfficeEvent[]>(`/api/tasks/${id}/events?after=${after}&limit=${EVENT_PAGE}`);
 
 export async function cancelTask(id: string): Promise<"cancelled" | "cancelling"> {
   const r = await request(`/api/tasks/${id}/cancel`, { method: "POST" });

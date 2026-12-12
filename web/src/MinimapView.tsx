@@ -18,13 +18,17 @@ export function Minimap({ layout, bounds, positions, selected, shifted, onGo }: 
     return { x, y, width: x2 - x, height: y2 - y };
   };
   const go = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (e.detail === 0) return;
-    const r = e.currentTarget.getBoundingClientRect();
+    if (e.detail === 0) {
+      const p = selected && positions.current[selected];
+      if (p) onGo(p);
+      return;
+    }
+    const r = e.currentTarget.getElementsByTagName("svg")[0].getBoundingClientRect();
     onGo(fromMinimap([(e.clientX - r.left) * (MINIMAP_W / r.width), (e.clientY - r.top) * (h / r.height)], bounds));
   };
 
   return (
-    <button className={`hud minimap ${shifted ? "shifted" : ""}`} aria-label="Bản đồ văn phòng, bấm để đi tới vị trí" onClick={go}>
+    <button className={`hud minimap ${shifted ? "shifted" : ""}`} aria-label="Bản đồ văn phòng, bấm để đi tới vị trí; phím Enter đi tới agent đang chọn" onClick={go}>
       <svg viewBox={`0 0 ${MINIMAP_W} ${h}`} width={MINIMAP_W} height={h} aria-hidden="true">
         {Object.entries(layout.zones).map(([k, z]) => {
           const r = rect(z);

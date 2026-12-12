@@ -25,3 +25,14 @@ export const durationLabel = (t: TaskView): string => {
   const s = Math.max(0, Math.round((Date.parse(t.finishedAt) - Date.parse(t.createdAt)) / 1000));
   return s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`;
 };
+
+export async function eventsAfter(load: (after: number) => Promise<OfficeEvent[]>, pageSize: number, after = 0): Promise<OfficeEvent[]> {
+  const all: OfficeEvent[] = [];
+  for (;;) {
+    const page = await load(after);
+    all.push(...page);
+    const last = Number(page.at(-1)?.eventId);
+    if (page.length < pageSize || Number.isNaN(last)) return all;
+    after = last;
+  }
+}

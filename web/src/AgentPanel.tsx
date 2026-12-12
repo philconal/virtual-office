@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { cancelTask, decideApproval, getTaskEvents, getTasks, sendTask, TASK_PAGE, type TaskView } from "./api";
-import { ACTIVE, chatFromTasks, durationLabel, logFromEvents, withFirstPage } from "./history";
-import type { AgentView, LogEntry } from "./officeState";
+import { cancelTask, decideApproval, EVENT_PAGE, getTaskEvents, getTasks, sendTask, TASK_PAGE, type TaskView } from "./api";
+import { ACTIVE, chatFromTasks, durationLabel, eventsAfter, logFromEvents, withFirstPage } from "./history";
+import type { AgentView, LogEntry, OfficeEvent } from "./officeState";
 
 type Tab = "work" | "chat" | "history";
 const TABS: [Tab, string][] = [["work", "Công việc"], ["chat", "Chat"], ["history", "Lịch sử"]];
@@ -13,22 +13,28 @@ function LogLines({ lines }: { lines: LogEntry[] }) {
   return <>{lines.map((l) => <div key={l.id} className={`entry ${l.kind}`}>{l.kind === "tool" ? `🔧 ${l.text}` : l.text}</div>)}</>;
 }
 
-function TaskLog({ taskId, live, busy, empty }: { taskId: string | null; live: LogEntry[]; busy: boolean; empty: string }) {
-  const [loaded, setLoaded] = useState<{ taskId: string; log: LogEntry[] } | null>(null);
+function TaskLog({ taskId, live, busy, empty, online }: { taskId: string | null; live: LogEntry[]; busy: boolean; empty: string; online: boolean }) {
+  const [loaded, setLoaded] = useState<{ taskId: string; events: OfficeEvent[] } | null>(null);
   const [error, setError] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const last = useRef<{ taskId: string; after: number } | null>(null);
   useEffect(() => {
     setError("");
-    if (!taskId) return;
+    if (!taskId || !online) return;
     let stale = false;
-    getTaskEvents(taskId).then(
-      (events) => { if (!stale) setLoaded({ taskId, log: logFromEvents(events) }); },
+    const after = last.current?.taskId === taskId ? last.current.after : 0;
+    eventsAfter((a) => getTaskEvents(taskId, a), EVENT_PAGE, after).then(
+      (events) => {
+        if (stale) return;
+        last.current = { taskId, after: Number(events.at(-1)?.eventId ?? after) };
+        setLoaded((prev) => ({ taskId, events: [...(prev?.taskId === taskId ? prev.events : []), ...events] }));
+      },
       (e) => { if (!stale) setError((e as Error).message); },
     );
     return () => { stale = true; };
-  }, [taskId]);
+  }, [taskId, online]);
   const lines = useMemo(() => {
-    const stored = loaded?.taskId === taskId ? loaded.log : [];
+    const stored = loaded?.taskId === taskId ? logFromEvents(loaded.events) : [];
     const seen = new Set(stored.map((l) => l.id));
     return [...stored, ...live.filter((l) => l.taskId === taskId && !seen.has(l.id))].slice(-200);
   }, [loaded, live, taskId]);
@@ -45,8 +51,8 @@ function TaskLog({ taskId, live, busy, empty }: { taskId: string | null; live: L
   );
 }
 
-export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
-  agent: AgentView; onClose: () => void; onRefresh: () => void; onEdit: () => void;
+export function AgentPanel({ agent, online, onClose, onRefresh, onEdit }: {
+  agent: AgentView; online: boolean; onClose: () => void; onRefresh: () => void; onEdit: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("work");
   const [text, setText] = useState("");
@@ -57,8 +63,8 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
   const [tasks, setTasks] = useState<TaskView[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [paging, setPaging] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string[]>([]);
   const [opened, setOpened] = useState<string | null>(null);
   const first = useRef(true);
 
@@ -94,12 +100,15 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
     }
   };
   const cancel = async (id: string) => {
-    setConfirming(false);
+    if (cancelling.includes(id)) return;
+    setConfirming(null);
     setError("");
+    setCancelling((c) => [...c, id]);
     try {
-      if (await cancelTask(id) === "cancelling") setCancelling(id);
+      if (await cancelTask(id) === "cancelled") setCancelling((c) => c.filter((x) => x !== id));
     } catch (e) {
       setError((e as Error).message);
+      setCancelling((c) => c.filter((x) => x !== id));
     }
     load();
   };
@@ -120,7 +129,7 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
     }
   };
   const busy = agent.status !== "idle";
-  const active = tasks.filter((t) => ACTIVE.includes(t.status)).at(-1);
+  const active = tasks.filter((t) => ACTIVE.includes(t.status));
   const chat = useMemo(() => chatFromTasks(tasks), [tasks]);
   const loadMore = hasMore && (
     <button className="edit" disabled={paging} onClick={more}>{paging ? "Đang tải…" : "Tải thêm"}</button>
@@ -138,14 +147,15 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
           <button className="close" onClick={onClose} aria-label="Đóng">×</button>
         </div>
       </div>
-      <div className="tabs" role="tablist">
+      <div className="tabs">
         {TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} aria-pressed={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
+      {error && <div className="error">{error}</div>}
       {tab === "work" && (
         <>
-          <TaskLog taskId={active?.id ?? tasks[0]?.id ?? null} live={agent.log} busy={busy && agent.status !== "waiting"}
+          <TaskLog online={online} taskId={active[0]?.id ?? tasks[0]?.id ?? null} live={agent.log} busy={busy && agent.status !== "waiting"}
             empty="Chưa có việc nào. Giao việc ở ô bên dưới." />
           {agent.status === "waiting" && <div className="muted">⏸ đang chờ duyệt…</div>}
           {approval && (
@@ -162,16 +172,21 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
               </div>
             </div>
           )}
-          {error && <div className="error">{error}</div>}
-          {active && (confirming ? (
-            <div className="approval-actions" role="group" aria-label="Xác nhận huỷ">
-              <button className="send reject" onClick={() => cancel(active.id)}>Xác nhận huỷ</button>
-              <button className="send" onClick={() => setConfirming(false)}>Không</button>
+          {active.map((t) => (
+            <div key={t.id} className="active-task">
+              <span className="what">{t.input}</span>
+              {confirming === t.id ? (
+                <span role="group" aria-label="Xác nhận huỷ">
+                  <button className="send reject" onClick={() => cancel(t.id)}>Xác nhận huỷ</button>
+                  <button className="send" onClick={() => setConfirming(null)}>Không</button>
+                </span>
+              ) : (
+                <button className="send reject" disabled={cancelling.includes(t.id)} aria-label={`Huỷ việc: ${t.input}`}
+                  onClick={() => setConfirming(t.id)}>
+                  {cancelling.includes(t.id) ? "Đang huỷ…" : "Huỷ"}
+                </button>
+              )}
             </div>
-          ) : (
-            <button className="send reject" disabled={cancelling === active.id} onClick={() => setConfirming(true)}>
-              {cancelling === active.id ? "Đang huỷ…" : "Huỷ"}
-            </button>
           ))}
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={`Giao việc cho ${agent.name}…`}
             aria-label={`Giao việc cho ${agent.name}`}
@@ -198,7 +213,7 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
                 <span className="muted">{STATUS_TEXT[t.status] ?? t.status}</span>
                 <span className="muted">{durationLabel(t)}</span>
               </button>
-              {t.id === opened && <TaskLog taskId={t.id} live={agent.log} busy={false} empty="Không có log." />}
+              {t.id === opened && <TaskLog online={online} taskId={t.id} live={agent.log} busy={false} empty="Không có log." />}
             </div>
           ))}
           {loadMore}

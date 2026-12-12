@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { boundsOf, fromMinimap, MINIMAP_W, toMinimap } from "./minimap";
 import type { OfficeEvent } from "./officeState";
-import { timelineText } from "./timeline";
+import { mergeFeed, timelineText } from "./timeline";
 
 const zones = [{ x: [-4.6, -0.6], z: [-2.5, 3.2] }, { x: [-0.6, 7], z: [-2.5, 3.2] }, { x: [2.4, 7], z: [-9.6, -2.5] }];
 const bounds = boundsOf(zones);
@@ -29,4 +29,10 @@ test("timeline item text per event type", () => {
   expect(timelineText(ev("TASK_CANCELLED", {}), "coding")).toBe("⛔ coding · đã huỷ");
   expect(timelineText(ev("APPROVAL_DECIDED", { decision: "reject" }), "")).toBe("✖ đã từ chối");
   expect(timelineText(ev("AGENT_STATUS_CHANGED", { status: "idle" }), "coding")).toBeNull();
+});
+
+test("mergeFeed orders by real time, not by string", () => {
+  const e = (eventId: string, ts: string): OfficeEvent => ({ eventId, type: "TASK_COMPLETED", agentId: "a", taskId: "t", ts, payload: {} });
+  const merged = mergeFeed([e("1", "2026-12-12T10:00:00Z")], [e("2", "2026-12-12T10:00:00.1Z"), e("3", "2026-12-12T10:00:00Z")]);
+  expect(merged.map((x) => x.eventId)).toEqual(["2", "3", "1"]);
 });

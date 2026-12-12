@@ -62,3 +62,6 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
 .minimap .pin.me { fill: #5ccf86; }
 .minimap .pin.sel { stroke: #fff; stroke-width: 2; }
 .zone-label { white-space: nowrap; pointer-events: none; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+.active-task { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.active-task .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.active-task .send { padding: 4px 10px; }

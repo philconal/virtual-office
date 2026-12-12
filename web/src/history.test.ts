@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { TaskView } from "./api";
-import { chatFromTasks, logFromEvents } from "./history";
+import { chatFromTasks, eventsAfter, logFromEvents } from "./history";
 import type { OfficeEvent } from "./officeState";
 
 const ev = (eventId: string, type: string, payload: object): OfficeEvent =>
@@ -30,4 +30,14 @@ test("chatFromTasks pairs input with result", () => {
   ]);
   expect(chat.map((c) => [c.role, c.text])).toEqual([["user", "in-a"], ["agent", "out-a"], ["user", "in-b"]]);
   expect(chatFromTasks([task("c", "failed", { error: "boom" })]).at(-1)).toMatchObject({ role: "error", text: "boom" });
+});
+
+test("eventsAfter pages until a short page so the tail of a long task shows", async () => {
+  const all = Array.from({ length: 1203 }, (_, i) => ev(String(i + 1), "AGENT_MESSAGE", { text: String(i + 1) }));
+  const calls: number[] = [];
+  const got = await eventsAfter(async (after) => { calls.push(after); return all.filter((e) => Number(e.eventId) > after).slice(0, 500); }, 500);
+  expect(got).toHaveLength(1203);
+  expect(got.at(-1)?.eventId).toBe("1203");
+  expect(calls).toEqual([0, 500, 1000]);
+  expect(await eventsAfter(async (after) => all.slice(after, after + 3), 500, 1200)).toHaveLength(3);
 });

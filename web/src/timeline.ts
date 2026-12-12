@@ -24,6 +24,6 @@ export const mergeFeed = (feed: OfficeEvent[], incoming: OfficeEvent[]): OfficeE
   const seen = new Set<string>();
   return [...incoming, ...feed]
     .filter((e) => timelineText(e, "") !== null && !seen.has(e.eventId) && seen.add(e.eventId))
-    .sort((a, b) => b.ts.localeCompare(a.ts))
+    .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts) || b.eventId.localeCompare(a.eventId, undefined, { numeric: true }))
     .slice(0, FEED_MAX);
 };
