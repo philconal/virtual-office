@@ -16,7 +16,10 @@ blender -b -P blender/build_office.py                           # build office, 
 blender -b blender/out/office.blend -P blender/package_kit.py   # thumbnails, per-item .blend, catalog
 ```
 
-Output in `blender/out/kit/` (the web app serves this folder as-is):
+Output in `blender/out/kit/`, served as-is under `/kit/` (`npm run dev` serves it from disk; in production it is its own
+image, `blender/Dockerfile`, and the web app reads it from `VITE_KIT_URL`, default `/kit`). The web app depends on the
+`layout.json`/`manifest.json` schema and the prop ids (`CH_Agent`, `CH_Robot`, seat ids): only add to them, never rename
+or remove; a breaking change takes two deploys (kit adds the new field, web switches, then kit drops the old one).
 - `items/<id>/<id>.glb`: one prop, Draco meshes + WebP textures, origin where it touches the floor (wall items: their back).
 - `items/<id>/<id>.blend`: the same prop alone, textures packed, to edit in Blender.
 - `items/<id>/thumbnail.png`, `items/<id>/info.json`: size (m), tris, materials, front side, source, license.

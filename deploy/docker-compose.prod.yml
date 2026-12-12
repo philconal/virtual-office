@@ -18,6 +18,7 @@ services:
     depends_on:
       - backend
       - web
+      - kit
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
       interval: 5s
@@ -29,6 +30,15 @@ services:
     image: ghcr.io/philconal/virtual-office-web:${WEB_TAG:?set WEB_TAG}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kit:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-kit:${KIT_TAG:?set KIT_TAG}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/layout.json"]
       interval: 5s
       timeout: 3s
       retries: 20

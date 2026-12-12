@@ -1,0 +1,6 @@
+:80 {
+	root * /srv
+	# tên file kit không có hash nên không đặt immutable
+	header Cache-Control "max-age=300"
+	file_server
+}

@@ -2,24 +2,24 @@
 
 Mọi lệnh chạy trên VPS, trong thư mục `deploy/` của bản clone repo. Compose project mặc định `deploy`.
 Viết tắt: `dc="docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env"`.
-Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`, `WORKER_TAG`, `WEB_TAG`), do `deploy.sh` ghi; đừng sửa tay khi đang có deploy chạy.
+Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`, `WORKER_TAG`, `WEB_TAG`, `KIT_TAG`), do `deploy.sh` ghi; đừng sửa tay khi đang có deploy chạy.
 
 ## Cài đặt lần đầu
 
 1. Cài Docker, clone repo, mở cổng 80 và 443 (UDP 443 cho HTTP/3).
 2. `cp .env.example .env && chmod 600 .env`, điền mọi giá trị (`openssl rand -hex 32` cho secret). `DOMAIN` phải trỏ A/AAAA về VPS trước khi deploy để Let's Encrypt cấp được chứng chỉ.
 3. Image GHCR riêng tư ở lần push đầu. Chọn một trong hai:
-   - đổi 3 package `virtual-office-{backend,worker,web}` sang Public trong GitHub (Package settings);
+   - đổi 4 package `virtual-office-{backend,worker,web,kit}` sang Public trong GitHub (Package settings);
    - hoặc `docker login ghcr.io -u <user>` với PAT chỉ có `read:packages`.
 4. `./deploy.sh all <sha>` (sha có đủ image của mọi service trên GHCR, hoặc `latest`). Lệnh này tạo `tags.env`.
    Bản cài cũ còn `.tag`: chạy lệnh này một lần rồi xoá `.tag`.
 
 ## Deploy và rollback
 
-- Deploy một service: `./deploy.sh <backend|worker|web> <tag>`. Script sửa đúng dòng của service đó trong `tags.env`,
+- Deploy một service: `./deploy.sh <backend|worker|web|kit> <tag>`. Script sửa đúng dòng của service đó trong `tags.env`,
   `up -d --no-deps <service>` (service khác không restart), chờ healthcheck của chính nó tối đa 120 s.
 - Rollback tự động: health không xanh thì script ghi lại tag cũ, dựng lại service đó và thoát mã 1.
-- `edge` (Caddy biên: TLS, header bảo mật, chặn `/internal/*`, định tuyến tới `backend` và `web`) chạy image `caddy:2` với
+- `edge` (Caddy biên: TLS, header bảo mật, chặn `/internal/*`, định tuyến `/kit/*` tới `kit`, `/api`, `/ws` tới `backend`, còn lại tới `web`) chạy image `caddy:2` với
   `Caddyfile` mount từ `deploy/`, không có tag. Sau khi đổi `Caddyfile`: `./deploy.sh edge <sha>` kiểm cú pháp rồi mới tạo lại
   container (chứng chỉ ở volume `caddy_data` giữ nguyên). Deploy `web` không động tới `edge`.
 - Deploy tất cả: `./deploy.sh all <sha>` ghi cùng một tag cho mọi service, chờ health của tất cả; lỗi thì trả lại `tags.env` cũ.

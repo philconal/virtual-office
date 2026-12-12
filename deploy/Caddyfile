@@ -24,6 +24,10 @@
 		reverse_proxy backend:8080
 	}
 
+	handle_path /kit/* {
+		reverse_proxy kit:80
+	}
+
 	handle {
 		reverse_proxy web:80
 	}

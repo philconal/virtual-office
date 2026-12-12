@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-services="backend worker web"
+services="backend worker web kit"
 usage="usage: deploy.sh <${services// /|}|edge|all> <tag>"
 svc=${1:?$usage} new=${2:?$usage}
 dc() { docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env "$@"; }
