@@ -7,5 +7,5 @@ agent-runtime/data/
 .env
 __pycache__/
 deploy/.env
-deploy/.tag
+deploy/tags.env*
 deploy/backups/

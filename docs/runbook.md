@@ -1,7 +1,8 @@
 # Runbook
 
 Mọi lệnh chạy trên VPS, trong thư mục `deploy/` của bản clone repo. Compose project mặc định `deploy`.
-Viết tắt: `dc="docker compose -f docker-compose.prod.yml"` và `export TAG=$(cat .tag)` trước khi dùng `dc`.
+Viết tắt: `dc="docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env"`.
+Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`, `WORKER_TAG`, `WEB_TAG`), do `deploy.sh` ghi; đừng sửa tay khi đang có deploy chạy.
 
 ## Cài đặt lần đầu
 
@@ -10,19 +11,23 @@ Viết tắt: `dc="docker compose -f docker-compose.prod.yml"` và `export TAG=$
 3. Image GHCR riêng tư ở lần push đầu. Chọn một trong hai:
    - đổi 3 package `virtual-office-{backend,worker,web}` sang Public trong GitHub (Package settings);
    - hoặc `docker login ghcr.io -u <user>` với PAT chỉ có `read:packages`.
-4. `./deploy.sh <sha>` (sha của commit đã có image trên GHCR).
+4. `./deploy.sh all <sha>` (sha có đủ image của mọi service trên GHCR, hoặc `latest`). Lệnh này tạo `tags.env`.
+   Bản cài cũ còn `.tag`: chạy lệnh này một lần rồi xoá `.tag`.
 
 ## Deploy và rollback
 
-- Deploy: `./deploy.sh <sha>`. Script kéo image thiếu, `up -d`, chờ healthcheck backend tối đa 120 s. Thành công thì ghi sha vào `.tag`.
-- Rollback tự động: health không xanh thì script `up -d` lại sha cũ trong `.tag` và thoát mã 1. Lần deploy đầu tiên (chưa có `.tag`) chỉ báo lỗi.
-- Rollback tay: `./deploy.sh <sha cũ>`.
+- Deploy một service: `./deploy.sh <backend|worker|web> <tag>`. Script sửa đúng dòng của service đó trong `tags.env`,
+  `up -d --no-deps <service>` (service khác không restart), chờ healthcheck của chính nó tối đa 120 s.
+- Rollback tự động: health không xanh thì script ghi lại tag cũ, dựng lại service đó và thoát mã 1.
+- Deploy tất cả: `./deploy.sh all <sha>` ghi cùng một tag cho mọi service, chờ health của tất cả; lỗi thì trả lại `tags.env` cũ.
+- Rollback tay: `./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
+- Thứ tự khi đổi API nội bộ: deploy backend trước worker.
 - Migration Flyway chạy khi backend khởi động, nên mọi migration phải tương thích ngược một phiên bản (chỉ thêm cột/bảng, đổi tên qua 2 lần deploy), nếu không rollback sẽ hỏng.
 - Xem trạng thái và log: `dc ps`, `dc logs -f --tail=100 backend`.
 
 ## Deploy tự động (CD)
 
-Push lên `main` → CI xanh → image lên GHCR → job `deploy` SSH vào VPS, `git checkout <sha>` rồi `deploy/deploy.sh <sha>`.
+Push lên `main` → CI xanh → image lên GHCR → job `deploy` SSH vào VPS, `git checkout <sha>` rồi `deploy/deploy.sh all <sha>`.
 Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 
 1. Trên VPS, tạo user deploy thuộc nhóm `docker` và có quyền ghi bản clone. Sinh khoá riêng cho CI:
@@ -37,7 +42,7 @@ Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 4. Bật bảo vệ nhánh `main` (bắt buộc CI xanh) để chỉ code đã qua test mới tới được job này.
 
 - Bản clone trên VPS nằm ở trạng thái detached HEAD đúng sha đang chạy. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
-- Rollback tay khi đã có CD: `git checkout <sha cũ> && deploy/deploy.sh <sha cũ>` (checkout để compose/Caddyfile khớp image cũ).
+- Rollback tay khi đã có CD: `git checkout <sha cũ> && deploy/deploy.sh all <sha cũ>` (checkout để compose/Caddyfile khớp image cũ).
 - Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
 
 ## Giám sát
@@ -58,7 +63,7 @@ Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 ## Xoay vòng secret
 
 1. Sửa `.env` (giữ quyền 600).
-2. Áp dụng: `./deploy.sh $(cat .tag)` (tạo lại container với env mới).
+2. Áp dụng: `dc up -d` (chỉ tạo lại container có env đổi, giữ nguyên tag).
 - `JWT_SECRET`: mọi phiên đăng nhập bị đăng xuất.
 - `INTERNAL_TOKEN`: đổi chung cho backend và worker, cùng một lần deploy.
 - `POSTGRES_PASSWORD`: trước tiên `dc exec postgres psql -U postgres -c "ALTER USER postgres PASSWORD '<mới>'"`, sau đó sửa `.env` và deploy.
@@ -83,6 +88,6 @@ Task dùng model anthropic nằm ở `queued` và web hiện banner. Owner nâng
 
 ## Let's Encrypt lỗi
 
-- `dc logs caddy | grep -i -E "acme|tls|error"`.
-- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart caddy`).
+- `dc logs web | grep -i -E "acme|tls|error"`.
+- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart web`).
 - Chứng chỉ nằm trong volume `caddy_data`; không xoá volume này khi deploy.

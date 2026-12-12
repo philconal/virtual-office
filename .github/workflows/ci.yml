@@ -100,4 +100,4 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts # ghim host key, không dùng StrictHostKeyChecking=no
           # shellcheck disable=SC2029 # cố ý: DIR và SHA mở rộng ở runner rồi mới gửi sang VPS
-          ssh "$TARGET" "cd '$DIR' && git fetch -q origin && git checkout -q $SHA && deploy/deploy.sh $SHA"
+          ssh "$TARGET" "cd '$DIR' && git fetch -q origin && git checkout -q $SHA && deploy/deploy.sh all $SHA"
