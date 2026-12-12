@@ -42,9 +42,9 @@ Không đủ quyền thì trả 403 `{"error":"Bạn không có quyền thực h
 - Web: ô chọn workspace ở đầu thanh bên; lựa chọn lưu ở `localStorage["vo.workspace"]`.
 
 **4. Hiện diện (presence)**
-- Client gửi qua WS `{type:"PRESENCE", position:[x,y,z], rotationY, animation}`, tối đa 10 lần mỗi giây; server bỏ phần vượt.
+- Client gửi qua WS `{type:"PRESENCE", x, z, rotY}`, tối đa 10 lần mỗi giây; server bỏ phần vượt.
 - Server phát tới các phiên khác cùng workspace:
-  - `USER_PRESENCE {userId, displayName, avatarColor, position, rotationY, animation}`;
+  - `USER_PRESENCE {userId, displayName, avatarColor, x, z, rotY}`;
   - `USER_LEFT {userId}` khi người đó không còn phiên nào.
 - `SNAPSHOT` thêm `users` (những người đang có mặt). Không lưu vào DB.
 - Web: vẽ avatar người khác (`CH_Agent`, màu áo theo `users.avatar_color`, cột mới mặc định `#c8a88f`), có thẻ tên. Vị trí nội suy trong 100 ms.

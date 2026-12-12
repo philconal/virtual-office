@@ -15,7 +15,7 @@ import { boundsOf } from "./minimap";
 import { Minimap } from "./MinimapView";
 import { AgentAvatar, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
 import { OtherUsers } from "./OtherUsers";
-import { reducePresence, throttle10Hz } from "./presence";
+import { reducePresence, throttle10Hz, type PresenceFeed, type Pose } from "./presence";
 import { Timeline } from "./TimelineView";
 import { mergeFeed } from "./timeline";
 import "./ui.css";
@@ -151,9 +151,11 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
   const [kit, setKit] = useState<Kit | null>(null);
   const [kitError, setKitError] = useState("");
   const [state, dispatch] = useReducer(office, null);
-  const [users, dispatchPresence] = useReducer(reducePresence, {});
+  const presence = useRef<PresenceFeed>({ users: {}, notify: null });
+  const rotY = useRef(0);
   const sendRef = useRef<(m: object) => void>(() => {});
-  const sendPose = useMemo(() => throttle10Hz((p: object) => sendRef.current({ type: "PRESENCE", ...p })), []);
+  const sendPose = useMemo(() => throttle10Hz((p: Pose) => sendRef.current({ type: "PRESENCE", ...p })), []);
+  const onMove = useMemo(() => (p: Pose) => { rotY.current = p.rotY; sendPose(p); }, [sendPose]);
   const [online, setOnline] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"office" | "builder" | "members">("office");
@@ -168,13 +170,19 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
     const events = connectEvents(
       token,
       (e) => {
-        dispatchPresence(e);
+        const users = reducePresence(presence.current.users, e);
+        if (users !== presence.current.users) {
+          presence.current.users = users;
+          presence.current.notify?.();
+        }
         if (e.type === "USER_PRESENCE" || e.type === "USER_LEFT") return;
         dispatch({ kind: "event", e });
         setFeed((f) => mergeFeed(f, [e]));
       },
       (open) => {
         setOnline(open);
+        const me = positions.current.player;
+        if (open && me) sendRef.current({ type: "PRESENCE", x: me[0], z: me[1], rotY: rotY.current });
         if (open) getEvents(50).then((events) => setFeed((f) => mergeFeed(f, events)), () => {});
         if (open) getAgents().then((agents) => { dispatch({ kind: "agents", agents }); loadApprovals(dispatch); }, () => {});
       },
@@ -214,8 +222,8 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
           {kit && (
             <>
               <Office layout={kit.layout} room={kit.room} />
-              <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={sendPose} />
-              <OtherUsers users={Object.values(users)} />
+              <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={onMove} />
+              <OtherUsers feed={presence} />
               {agents.map((a) => (
                 <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
                   selected={a.id === selected} onSelect={setSelected} positions={positions} />

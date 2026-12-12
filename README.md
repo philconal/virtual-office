@@ -99,7 +99,7 @@ read-only mount at `/workspace`), `web` (Vite dev server, proxies `/api` and `/w
 `docker compose down` stops everything and keeps the data.
 
 Two backend instances (events and presence fan out through Postgres LISTEN/NOTIFY):
-`API_URL=http://caddy:8080 docker compose --profile scale up --scale backend=2` (Caddy round-robins; also on :8090).
+`API_URL=http://caddy:8080 docker compose --profile scale up --scale backend=2` (Caddy round-robins; also on :8090). `backend` publishes a host port from the range 8080-8089, so with one replica it is 8080 unless that port is taken; check `docker compose ps` if the host-side Vite dev server cannot reach it.
 
 ### Models
 

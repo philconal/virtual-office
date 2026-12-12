@@ -1,6 +1,6 @@
 import type { OfficeEvent } from "./officeState";
 
-export type PresenceUser = { userId: string; displayName: string; avatarColor: string; x: number; z: number; rotY: number; anim?: string };
+export type PresenceUser = { userId: string; displayName: string; avatarColor: string; x: number; z: number; rotY: number };
 export type Pose = { x: number; z: number; rotY: number };
 export const PRESENCE_MS = 100;
 
@@ -30,6 +30,7 @@ export function interpolate(prev: Pose, next: Pose, t: number): Pose {
 }
 
 export type Users = Record<string, PresenceUser>;
+export type PresenceFeed = { users: Users; notify: (() => void) | null };
 
 export function reducePresence(users: Users, e: OfficeEvent): Users {
   if (e.type === "USER_PRESENCE") return { ...users, [e.payload.userId]: e.payload as PresenceUser };
