@@ -95,6 +95,7 @@
    "category": "workspace",
    "glb": "items/SM_Bench/SM_Bench.glb",
    "blend": "items/SM_Bench/SM_Bench.blend",
+   "glb_ktx2": "items/SM_Bench/SM_Bench.ktx2.glb",
    "thumbnail": "items/SM_Bench/thumbnail.png",
    "size_m": {
     "x": 3.4,
@@ -148,6 +149,7 @@
    "category": "lounge",
    "glb": "items/SM_CoffeeTable/SM_CoffeeTable.glb",
    "blend": "items/SM_CoffeeTable/SM_CoffeeTable.blend",
+   "glb_ktx2": "items/SM_CoffeeTable/SM_CoffeeTable.ktx2.glb",
    "thumbnail": "items/SM_CoffeeTable/thumbnail.png",
    "size_m": {
     "x": 1.3,
@@ -284,6 +286,7 @@
    "category": "meeting",
    "glb": "items/SM_MeetingTable/SM_MeetingTable.glb",
    "blend": "items/SM_MeetingTable/SM_MeetingTable.blend",
+   "glb_ktx2": "items/SM_MeetingTable/SM_MeetingTable.ktx2.glb",
    "thumbnail": "items/SM_MeetingTable/thumbnail.png",
    "size_m": {
     "x": 3.0,
@@ -351,6 +354,7 @@
    "category": "architecture",
    "glb": "items/SM_OfficeShell/SM_OfficeShell.glb",
    "blend": "items/SM_OfficeShell/SM_OfficeShell.blend",
+   "glb_ktx2": "items/SM_OfficeShell/SM_OfficeShell.ktx2.glb",
    "thumbnail": "items/SM_OfficeShell/thumbnail.png",
    "size_m": {
     "x": 11.82,
@@ -383,6 +387,7 @@
    "category": "workspace",
    "glb": "items/SM_Pedestal/SM_Pedestal.glb",
    "blend": "items/SM_Pedestal/SM_Pedestal.blend",
+   "glb_ktx2": "items/SM_Pedestal/SM_Pedestal.ktx2.glb",
    "thumbnail": "items/SM_Pedestal/thumbnail.png",
    "size_m": {
     "x": 0.42,
@@ -429,6 +434,7 @@
    "category": "meeting",
    "glb": "items/SM_Sideboard/SM_Sideboard.glb",
    "blend": "items/SM_Sideboard/SM_Sideboard.blend",
+   "glb_ktx2": "items/SM_Sideboard/SM_Sideboard.ktx2.glb",
    "thumbnail": "items/SM_Sideboard/thumbnail.png",
    "size_m": {
     "x": 2.0,
@@ -475,6 +481,7 @@
    "category": "back_wall",
    "glb": "items/SM_StorageWall/SM_StorageWall.glb",
    "blend": "items/SM_StorageWall/SM_StorageWall.blend",
+   "glb_ktx2": "items/SM_StorageWall/SM_StorageWall.ktx2.glb",
    "thumbnail": "items/SM_StorageWall/thumbnail.png",
    "size_m": {
     "x": 4.025,
@@ -530,6 +537,7 @@
    "category": "workspace",
    "glb": "items/SM_TaskChair/SM_TaskChair.glb",
    "blend": "items/SM_TaskChair/SM_TaskChair.blend",
+   "glb_ktx2": "items/SM_TaskChair/SM_TaskChair.ktx2.glb",
    "thumbnail": "items/SM_TaskChair/thumbnail.png",
    "size_m": {
     "x": 0.619,

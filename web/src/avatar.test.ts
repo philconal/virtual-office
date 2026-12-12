@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial, Object3D } from "three";
 import { describe, expect, it } from "vitest";
-import { avatarUrl, tintShirt } from "./avatar";
+import { avatarId, tintShirt } from "./avatar";
 
 const mesh = (name: string, color: string) => {
   const m = new Mesh();
@@ -11,8 +11,8 @@ const hex = (m: Mesh) => (m.material as MeshStandardMaterial).color.getHexString
 
 describe("avatar", () => {
   it("picks the GLB by avatar kind", () => {
-    expect(avatarUrl({ avatar: "robot" })).toBe("/items/CH_Robot/CH_Robot.glb");
-    expect(avatarUrl({ avatar: "human" })).toBe("/items/CH_Agent/CH_Agent.glb");
+    expect(avatarId({ avatar: "robot" })).toBe("CH_Robot");
+    expect(avatarId({ avatar: "human" })).toBe("CH_Agent");
   });
 
   it("tints only the shirt material and leaves the shared original alone", () => {

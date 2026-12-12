@@ -4,6 +4,7 @@
  "category": "back_wall",
  "glb": "items/SM_StorageWall/SM_StorageWall.glb",
  "blend": "items/SM_StorageWall/SM_StorageWall.blend",
+ "glb_ktx2": "items/SM_StorageWall/SM_StorageWall.ktx2.glb",
  "thumbnail": "items/SM_StorageWall/thumbnail.png",
  "size_m": {
   "x": 4.025,

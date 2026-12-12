@@ -4,6 +4,7 @@
  "category": "lounge",
  "glb": "items/SM_CoffeeTable/SM_CoffeeTable.glb",
  "blend": "items/SM_CoffeeTable/SM_CoffeeTable.blend",
+ "glb_ktx2": "items/SM_CoffeeTable/SM_CoffeeTable.ktx2.glb",
  "thumbnail": "items/SM_CoffeeTable/thumbnail.png",
  "size_m": {
   "x": 1.3,

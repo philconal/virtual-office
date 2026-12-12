@@ -2,10 +2,7 @@ import { Color, Mesh, MeshStandardMaterial, type Material, type Object3D } from 
 
 export const SHIRT = "MI_ShirtOxford";
 
-export const avatarUrl = ({ avatar }: { avatar: "human" | "robot" }) => {
-  const id = avatar === "robot" ? "CH_Robot" : "CH_Agent";
-  return `/items/${id}/${id}.glb`;
-};
+export const avatarId = ({ avatar }: { avatar: "human" | "robot" }) => (avatar === "robot" ? "CH_Robot" : "CH_Agent");
 
 export function tintShirt(scene: Object3D, color: string) {
   scene.traverse((o) => {

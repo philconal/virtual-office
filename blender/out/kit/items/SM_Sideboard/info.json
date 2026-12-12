@@ -4,6 +4,7 @@
  "category": "meeting",
  "glb": "items/SM_Sideboard/SM_Sideboard.glb",
  "blend": "items/SM_Sideboard/SM_Sideboard.blend",
+ "glb_ktx2": "items/SM_Sideboard/SM_Sideboard.ktx2.glb",
  "thumbnail": "items/SM_Sideboard/thumbnail.png",
  "size_m": {
   "x": 2.0,

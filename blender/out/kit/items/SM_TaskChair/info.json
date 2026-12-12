@@ -4,6 +4,7 @@
  "category": "workspace",
  "glb": "items/SM_TaskChair/SM_TaskChair.glb",
  "blend": "items/SM_TaskChair/SM_TaskChair.blend",
+ "glb_ktx2": "items/SM_TaskChair/SM_TaskChair.ktx2.glb",
  "thumbnail": "items/SM_TaskChair/thumbnail.png",
  "size_m": {
   "x": 0.619,

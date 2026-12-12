@@ -4,6 +4,7 @@
  "category": "workspace",
  "glb": "items/SM_Pedestal/SM_Pedestal.glb",
  "blend": "items/SM_Pedestal/SM_Pedestal.blend",
+ "glb_ktx2": "items/SM_Pedestal/SM_Pedestal.ktx2.glb",
  "thumbnail": "items/SM_Pedestal/thumbnail.png",
  "size_m": {
   "x": 0.42,

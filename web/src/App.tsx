@@ -14,7 +14,8 @@ import { Builder } from "./Builder";
 import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
 import { boundsOf } from "./minimap";
 import { Minimap } from "./MinimapView";
-import { AgentAvatar, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
+import { AgentAvatar, KitBoundary, KitItems, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
+import type { KitItem } from "./assets";
 import { OtherUsers } from "./OtherUsers";
 import { reducePresence, throttle10Hz, type PresenceFeed, type Pose } from "./presence";
 import { Timeline } from "./TimelineView";
@@ -33,17 +34,18 @@ function office(s: State | null, a: Action): State | null {
 const loadApprovals = (dispatch: Dispatch<Action>) =>
   getPendingApprovals().then((approvals) => dispatch({ kind: "approvals", approvals }), () => {});
 
-type Kit = { layout: Layout; boxes: Box[]; grid: Grid; room: Box; spawn: [number, number] };
+type Kit = { layout: Layout; items: Record<string, KitItem>; boxes: Box[]; grid: Grid; room: Box; spawn: [number, number] };
 
 async function loadKit(): Promise<Kit> {
   const [layout, manifest] = await Promise.all([
     getJSON<Layout>("/layout.json"),
-    getJSON<{ items: { id: string; size_m: { x: number; y: number; z: number } }[] }>("/manifest.json"),
+    getJSON<{ items: (KitItem & { id: string; size_m: { x: number; y: number; z: number } })[] }>("/manifest.json"),
   ]);
   const room = boundsOf(Object.values(layout.zones));
   const r = layout.zones.reception;
+  const items = Object.fromEntries(manifest.items.map((i) => [i.id, i]));
   return {
-    layout, boxes: boxesFromLayout(layout, manifest.items), grid: buildGrid(layout, Object.fromEntries(manifest.items.map((i) => [i.id, i]))),
+    layout, items, boxes: boxesFromLayout(layout, manifest.items), grid: buildGrid(layout, items),
     room, spawn: [(r.x[0] + r.x[1]) / 2, (r.z[0] + r.z[1]) / 2] };
 }
 
@@ -223,19 +225,21 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
   return (
     <div className="app">
       <Canvas camera={{ fov: 55, near: 0.05, far: 80 }} dpr={[1, 2]}>
-        <Suspense fallback={null}>
-          {kit && (
-            <>
-              <Office layout={kit.layout} room={kit.room} />
-              <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={onMove} />
-              <OtherUsers feed={presence} />
-              {agents.map((a) => (
-                <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
-                  selected={a.id === selected} onSelect={setSelected} positions={positions} />
-              ))}
-            </>
-          )}
-        </Suspense>
+        <KitBoundary>
+          <Suspense fallback={null}>
+            {kit && (
+              <KitItems.Provider value={kit.items}>
+                <Office layout={kit.layout} room={kit.room} />
+                <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} onMove={onMove} />
+                <OtherUsers feed={presence} />
+                {agents.map((a) => (
+                  <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
+                    selected={a.id === selected} onSelect={setSelected} positions={positions} />
+                ))}
+              </KitItems.Provider>
+            )}
+          </Suspense>
+        </KitBoundary>
       </Canvas>
 
       <div className="hud top-left">
