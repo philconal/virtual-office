@@ -154,7 +154,7 @@ export function Player({ boxes, spawn }: { boxes: Box[]; spawn: [number, number]
   );
 }
 
-/** An agent: walks (glides) to its desk when working and to the lounge when idle; click to select. */
+/** An agent: walks (glides) to its desk when working (stands there while waiting for approval) and to the lounge when idle; click to select. */
 export function AgentAvatar({ agent, index, seats, selected, onSelect }: {
   agent: AgentView; index: number; seats: Seat[]; selected: boolean; onSelect: (id: string) => void;
 }) {
@@ -162,7 +162,7 @@ export function AgentAvatar({ agent, index, seats, selected, onSelect }: {
   const seat = seatFor(index, agent.status, seats);
   const arrived = useRef(false);
   const avatar = useAvatar(
-    () => (!arrived.current ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
+    () => (!arrived.current || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
     agent.avatar === "robot",
   );
   const start = useRef(seat?.position ?? [0, 0, 0]); // first frame: appear seated, no walk

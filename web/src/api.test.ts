@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { connectEvents, eventsUrl, getAgents, login, sendTask, TOKEN_KEY } from "./api";
+import { connectEvents, createConnection, decideApproval, eventsUrl, getAgents, login, sendTask, TOKEN_KEY } from "./api";
 
 let store: Map<string, string>;
 let logouts: number;
@@ -68,6 +68,31 @@ test("sendTask sends the bearer token", async () => {
   const [url, init] = fetch.mock.calls[0];
   expect(url).toBe("/api/agents/coding/tasks");
   expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer t");
+});
+
+test("decideApproval posts decision and reason", async () => {
+  store.set(TOKEN_KEY, "t");
+  const fetch = reply(200);
+  vi.stubGlobal("fetch", fetch);
+  await decideApproval("a1", "reject", "không phải repo này");
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toBe("/api/approvals/a1");
+  expect(init?.method).toBe("POST");
+  expect(JSON.parse(init?.body as string)).toEqual({ decision: "reject", reason: "không phải repo này" });
+});
+
+test("decideApproval 409 throws a short message", async () => {
+  store.set(TOKEN_KEY, "t");
+  vi.stubGlobal("fetch", reply(409, { error: "already decided" }));
+  await expect(decideApproval("a1", "approve")).rejects.toThrow("Yêu cầu này đã được xử lý");
+});
+
+test("createConnection shows the server error for an invalid token", async () => {
+  store.set(TOKEN_KEY, "t");
+  const fetch = reply(400, { error: "Token GitHub không hợp lệ" });
+  vi.stubGlobal("fetch", fetch);
+  await expect(createConnection({ name: "gh", token: "ghp_bad" })).rejects.toThrow("Token GitHub không hợp lệ");
+  expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({ kind: "github", name: "gh", token: "ghp_bad" });
 });
 
 test("closed socket with expired token logs out instead of reconnecting", async () => {
