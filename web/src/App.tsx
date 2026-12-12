@@ -5,14 +5,15 @@ import {
   TOKEN_KEY, type Connection,
 } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
-import { initState, reduce, withApprovals, type Agent, type Approval, type OfficeEvent, type State, type Status } from "./officeState";
+import { reduce, seatFor, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State, type Status } from "./officeState";
 import { AgentAvatar, Office, Player, type Layout } from "./Scene";
 import "./ui.css";
 
 type Action = { kind: "agents"; agents: Agent[] } | { kind: "approvals"; approvals: Approval[] } | { kind: "event"; e: OfficeEvent };
 
 function office(s: State | null, a: Action): State | null {
-  if (a.kind === "agents") return s ?? initState(a.agents); // keep the log across reconnects
+  if (a.kind === "agents") // keep the log across reconnects
+    return { agents: Object.fromEntries(a.agents.map((x) => [x.id, { log: [], pendingApproval: null, ...s?.agents[x.id], ...x }])) };
   if (a.kind === "approvals") return s && withApprovals(s, a.approvals);
   return s && reduce(s, a.e);
 }
@@ -99,6 +100,13 @@ function OfficeView({ token }: { token: string }) {
 
   const agents = state ? Object.values(state.agents) : [];
   const current = selected && state ? state.agents[selected] : null;
+  const taken = new Set<string>();
+  const seatOf: Record<string, Seat | undefined> = {};
+  for (const a of [...agents].sort((x, y) => x.id.localeCompare(y.id))) {
+    const seat = kit ? seatFor(a, a.status, kit.layout.seats, taken) : undefined;
+    if (seat) taken.add(seat.id);
+    seatOf[a.id] = seat;
+  }
 
   return (
     <div className="app">
@@ -108,8 +116,8 @@ function OfficeView({ token }: { token: string }) {
             <>
               <Office layout={kit.layout} room={kit.room} />
               <Player boxes={kit.boxes} spawn={kit.spawn} />
-              {agents.map((a, i) => (
-                <AgentAvatar key={a.id} agent={a} index={i} seats={kit.layout.seats}
+              {agents.map((a) => (
+                <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn}
                   selected={a.id === selected} onSelect={setSelected} />
               ))}
             </>

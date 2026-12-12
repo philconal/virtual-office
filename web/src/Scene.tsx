@@ -6,7 +6,7 @@ import { Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
 import { move, type Box } from "./collision";
-import { seatFor, type AgentView, type Seat } from "./officeState";
+import type { AgentView, Seat } from "./officeState";
 
 export type Layout = {
   shell: string;
@@ -155,27 +155,26 @@ export function Player({ boxes, spawn }: { boxes: Box[]; spawn: [number, number]
 }
 
 /** An agent: walks (glides) to its desk when working (stands there while waiting for approval) and to the lounge when idle; click to select. */
-export function AgentAvatar({ agent, index, seats, selected, onSelect }: {
-  agent: AgentView; index: number; seats: Seat[]; selected: boolean; onSelect: (id: string) => void;
+export function AgentAvatar({ agent, seat, stand, selected, onSelect }: {
+  agent: AgentView; seat: Seat | undefined; stand: [number, number]; selected: boolean; onSelect: (id: string) => void;
 }) {
   const g = useRef<Group>(null!);
-  const seat = seatFor(index, agent.status, seats);
+  const spot = seat ?? { position: [stand[0], 0, stand[1]], rotationY: 0 };
   const arrived = useRef(false);
   const avatar = useAvatar(
-    () => (!arrived.current || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
+    () => (!arrived.current || !seat || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
     agent.avatar === "robot",
   );
-  const start = useRef(seat?.position ?? [0, 0, 0]); // first frame: appear seated, no walk
+  const start = useRef(spot.position); // first frame: appear seated, no walk
 
   useFrame((_, dt) => {
-    if (!seat) return;
-    const p = g.current.position, [tx, , tz] = seat.position;
+    const p = g.current.position, [tx, , tz] = spot.position;
     // shortcut: straight-line glide, no path finding around furniture.
     const d = Math.hypot(tx - p.x, tz - p.z), step = 1.6 * Math.min(dt, 0.1);
     arrived.current = d < 0.02;
     if (arrived.current) {
-      p.set(tx, seat.position[1], tz);
-      g.current.rotation.y = seat.rotationY;
+      p.set(tx, spot.position[1], tz);
+      g.current.rotation.y = spot.rotationY;
     } else {
       const k = Math.min(1, step / d);
       p.x += (tx - p.x) * k;
@@ -184,9 +183,8 @@ export function AgentAvatar({ agent, index, seats, selected, onSelect }: {
     }
   });
 
-  if (!seat) return null;
   return (
-    <group ref={g} position={start.current as [number, number, number]} rotation-y={seat.rotationY}
+    <group ref={g} position={start.current as [number, number, number]} rotation-y={spot.rotationY}
       onClick={(e) => { e.stopPropagation(); onSelect(agent.id); }}>
       <primitive object={avatar} />
       <Html position={[0, 2.05, 0]} center distanceFactor={5} className={`tag ${selected ? "selected" : ""}`}>
