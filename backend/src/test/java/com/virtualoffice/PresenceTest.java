@@ -124,6 +124,10 @@ class PresenceTest extends IntegrationTest {
         a.move(3);
         var b = connect(user("Bob", w), w);
         a.move(4);
+        // Chờ Bob thấy x=4: deliverPresence ghi vị trí trước khi gửi, nên lúc này snapshot của Carol chắc chắn có 4.
+        String seen;
+        do seen = b.nextOfType("USER_PRESENCE"); while (seen != null && JsonPath.<Double>read(seen, "$.payload.x") != 4.0);
+        assertThat(seen).isNotNull();
         b.close();
         UUID carol = user("Carol", w);
         var queue = new LinkedBlockingQueue<String>();
