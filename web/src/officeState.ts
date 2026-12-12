@@ -60,7 +60,7 @@ export function reduce(state: State, e: OfficeEvent): State {
   if (e.type === "AGENT_STATUS_CHANGED") next.status = e.payload.status;
   if (e.type === "APPROVAL_REQUESTED") {
     const p = e.payload;
-    next.pendingApproval = { approvalId: p.approvalId, tool: p.tool, argsPreview: argsPreview(p.args) };
+    next.pendingApproval = { approvalId: p.approvalId, tool: p.tool, argsPreview: p.argsPreview ?? argsPreview(p.args) };
     next.status = "waiting";
   }
   const line = entry(e);
