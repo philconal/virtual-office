@@ -2,7 +2,7 @@
 export type Status = "idle" | "working" | "waiting";
 export type Agent = { id: string; name: string; role: string; avatar: "human" | "robot"; status: Status };
 export type LogEntry = { kind: "user" | "agent" | "tool" | "error"; text: string; taskId: string | null; ts: string };
-export type PendingApproval = { approvalId: string; tool: string; args: unknown; argsPreview: string };
+export type PendingApproval = { approvalId: string; tool: string; argsPreview: string };
 export type Approval = {
   id: string; agentId: string; taskId: string; tool: string; args: unknown; argsPreview: string; createdAt: string;
 };
@@ -18,14 +18,14 @@ export function initState(agents: Agent[]): State {
   return { agents: Object.fromEntries(agents.map((a) => [a.id, { ...a, log: [], pendingApproval: null }])) };
 }
 
-export const PREVIEW_MAX = 2000;
+const PREVIEW_MAX = 2000;
 export const argsPreview = (args: unknown) => (JSON.stringify(args ?? {}) ?? "").slice(0, PREVIEW_MAX);
 
 export function withApprovals(state: State, approvals: Approval[]): State {
   const agents = { ...state.agents };
   for (const [id, a] of Object.entries(agents)) {
     const p = approvals.find((x) => x.agentId === id);
-    agents[id] = { ...a, pendingApproval: p ? { approvalId: p.id, tool: p.tool, args: p.args, argsPreview: p.argsPreview } : null };
+    agents[id] = { ...a, pendingApproval: p ? { approvalId: p.id, tool: p.tool, argsPreview: p.argsPreview } : null };
   }
   return { agents };
 }
@@ -60,7 +60,7 @@ export function reduce(state: State, e: OfficeEvent): State {
   if (e.type === "AGENT_STATUS_CHANGED") next.status = e.payload.status;
   if (e.type === "APPROVAL_REQUESTED") {
     const p = e.payload;
-    next.pendingApproval = { approvalId: p.approvalId, tool: p.tool, args: p.args, argsPreview: argsPreview(p.args) };
+    next.pendingApproval = { approvalId: p.approvalId, tool: p.tool, argsPreview: argsPreview(p.args) };
     next.status = "waiting";
   }
   const line = entry(e);

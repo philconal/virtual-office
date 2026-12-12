@@ -168,8 +168,8 @@ function Connections() {
       {list.map((c) => (
         <div key={c.id}>{c.name} <span className="muted">· {c.meta.login} · {c.toolCount} tool</span></div>
       ))}
-      <input placeholder="Tên kết nối" value={name} onChange={(e) => setName(e.target.value)} required />
-      <input type="password" placeholder="GitHub token (PAT)" autoComplete="off" value={pat}
+      <input placeholder="Tên kết nối" aria-label="Tên kết nối" value={name} onChange={(e) => setName(e.target.value)} required />
+      <input type="password" placeholder="GitHub token (PAT)" aria-label="Mã truy cập GitHub (PAT)" autoComplete="off" value={pat}
         onChange={(e) => setPat(e.target.value)} required />
       {error && <div className="error">{error}</div>}
       <button className="send" disabled={sending}>Thêm kết nối GitHub</button>
@@ -203,6 +203,7 @@ function AgentPanel({ agent, onClose, onRefresh }: {
     }
   };
   const approval = agent.pendingApproval;
+  useEffect(() => { setReason(""); }, [approval?.approvalId]);
   const decide = async (decision: "approve" | "reject") => {
     if (!approval) return;
     setDeciding(true);
@@ -242,7 +243,7 @@ function AgentPanel({ agent, onClose, onRefresh }: {
             <summary className="muted">Tham số</summary>
             <pre>{approval.argsPreview}</pre>
           </details>
-          <input placeholder="Lý do từ chối (không bắt buộc)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input placeholder="Lý do từ chối (không bắt buộc)" aria-label="Lý do từ chối" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="approval-actions">
             <button className="send" disabled={deciding} onClick={() => decide("approve")}>Phê duyệt</button>
             <button className="send reject" disabled={deciding} onClick={() => decide("reject")}>Từ chối</button>

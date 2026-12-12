@@ -56,7 +56,7 @@ describe("reduce", () => {
     const s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.create_pull_request_review", args }));
     expect(s.agents.coding.status).toBe("waiting");
     expect(s.agents.coding.pendingApproval).toEqual({
-      approvalId: "a1", tool: "github.create_pull_request_review", args, argsPreview: JSON.stringify(args),
+      approvalId: "a1", tool: "github.create_pull_request_review", argsPreview: JSON.stringify(args),
     });
   });
 
@@ -74,7 +74,6 @@ describe("reduce", () => {
     const card = s.agents.coding.pendingApproval!;
     expect(card.argsPreview).toHaveLength(2000);
     expect(card.argsPreview.startsWith('{"diff":"xxx')).toBe(true);
-    expect((card.args as { diff: string }).diff).toHaveLength(1_000_000);
   });
 
   it("seeds pending approvals from the API and drops stale ones", () => {
@@ -83,7 +82,7 @@ describe("reduce", () => {
       { id: "a2", agentId: "coding", taskId: "t1", tool: "github.y", args: { a: 1 }, argsPreview: '{"a":1}', createdAt: "2026-12-12T00:00:00Z" },
     ]);
     expect(s.agents.assistant.pendingApproval).toBeNull();
-    expect(s.agents.coding.pendingApproval).toEqual({ approvalId: "a2", tool: "github.y", args: { a: 1 }, argsPreview: '{"a":1}' });
+    expect(s.agents.coding.pendingApproval).toEqual({ approvalId: "a2", tool: "github.y", argsPreview: '{"a":1}' });
   });
 });
 
