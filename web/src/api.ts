@@ -40,11 +40,11 @@ export type AgentInput = {
   name: string; role: string; avatar: "human" | "robot"; avatarColor: string; systemPrompt: string; model: string;
   temperature: number; deskSeat: string | null; maxSteps: number; tools: ToolConfig[];
 };
-export type AgentDetail = AgentInput & { id: string; version: number; status: Agent["status"] };
+export type AgentDetail = AgentInput & { id: string; version: number };
 export type CatalogTool = { name: string; description: string; readOnly: boolean; requires?: string | null };
 export type Catalog = { builtin: CatalogTool[]; connections: { id: string; name: string; kind: string; tools: CatalogTool[] }[] };
 
-const GONE = "Agent không còn tồn tại";
+export const GONE = "Agent không còn tồn tại";
 
 async function agentCall<T>(url: string, init: RequestInit & { headers?: Record<string, string> }, failed: string): Promise<T> {
   const r = await request(url, init);

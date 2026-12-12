@@ -1,10 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { archiveAgent, getAgent, getModels, getTools, type AgentDetail, type ApprovalMode, type Catalog, type CatalogTool, type ToolConfig } from "./api";
+import { archiveAgent, GONE, getAgent, getModels, getTools, type AgentDetail, type ApprovalMode, type Catalog, type CatalogTool, type ToolConfig } from "./api";
 import { defaultApproval, emptyForm, formFromAgent, PROMPT_MAX, save, validate, type AgentForm } from "./builderForm";
 import { STATUS_LABEL, type Agent, type Seat } from "./officeState";
 import "./builder.css";
-
-const GONE = "Agent không còn tồn tại";
 
 function Field({ label, error, wide, children }: { label: string; error?: string; wide?: boolean; children: ReactNode }) {
   return (
@@ -35,7 +33,10 @@ export function Builder({ slug, agents, seats, onClose }: { slug: string | null;
     if (slug) getAgent(slug).then((a) => { setDetail(a); setForm(formFromAgent(a)); }, (e) => setError(e.message)).finally(() => setLoading(false));
   }, [slug]);
 
-  const set = (patch: Partial<AgentForm>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<AgentForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setServerErrors((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !(k in patch))));
+  };
   const others = agents.filter((a) => a.id !== slug);
   const errors = validate(form, catalog, others.length);
   const shown: Record<string, string> = { ...(tried ? errors : {}), ...serverErrors };
@@ -44,7 +45,7 @@ export function Builder({ slug, agents, seats, onClose }: { slug: string | null;
   const desks = seats.filter((s) => s.id.startsWith("workspace-"));
   const status = agents.find((a) => a.id === slug)?.status ?? "idle";
   const asks = form.tools.filter((t) => t.approval === "ask").length;
-  const custom = typing || !models.includes(form.model);
+  const custom = typing || (models.length > 0 && !models.includes(form.model));
 
   const enabled = (name: string, connection?: string) =>
     form.tools.find((t) => t.name === name && (t.connection ?? undefined) === connection);
@@ -58,6 +59,10 @@ export function Builder({ slug, agents, seats, onClose }: { slug: string | null;
     { id: "builtin", name: "Có sẵn", meta: "built-in", connection: undefined, tools: catalog.builtin },
     ...catalog.connections.map((c) => ({ id: c.id, name: c.name, meta: `${c.kind} · đã kết nối`, connection: c.id, tools: c.tools })),
   ];
+
+  const orphans = catalog.builtin.length
+    ? form.tools.filter((t) => !groups.some((g) => (g.connection ?? null) === (t.connection ?? null) && g.tools.some((c) => c.name === t.name)))
+    : [];
 
   const submit = async () => {
     setTried(true);
@@ -176,6 +181,14 @@ export function Builder({ slug, agents, seats, onClose }: { slug: string | null;
               <section className="b-card">
                 <h2>3. Công cụ &amp; quyền duyệt</h2>
                 {shown.tools && <div className="error">{shown.tools}</div>}
+                {orphans.map((t) => (
+                  <div key={`${t.name}-${t.connection}`} className="b-tool">
+                    <label className="b-tool-name">
+                      <input type="checkbox" checked onChange={() => set({ tools: form.tools.filter((x) => x !== t) })} />
+                      <span><code>{t.name}</code><span className="muted">Không còn khả dụng, bỏ chọn để lưu được</span></span>
+                    </label>
+                  </div>
+                ))}
                 {groups.map((g) => (
                   <div key={g.id} className="b-group">
                     <div className="b-group-name">{g.name} <span className="muted">{g.meta}</span></div>
