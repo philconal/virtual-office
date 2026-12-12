@@ -1,6 +1,7 @@
 # Runbook
 
-Mọi lệnh chạy trên VPS, trong thư mục `deploy/` của bản clone repo. Compose project mặc định `deploy`.
+Mọi lệnh chạy trên VPS, trong thư mục `deploy/` của bản clone repo hạ tầng `virtual-office` (VPS chỉ cần repo này; code của
+backend, worker, web, kit đến dưới dạng image). Compose project mặc định `deploy`.
 Viết tắt: `dc="docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env"`.
 Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`, `WORKER_TAG`, `WEB_TAG`, `KIT_TAG`), do `deploy.sh` ghi; đừng sửa tay khi đang có deploy chạy.
 
@@ -40,34 +41,58 @@ cần `edge` và `kit`).
   phiên bản. Rollback có chủ đích: `FORCE=1 ./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
 - Tag chỉ nhận `[A-Za-z0-9_.-]`. Tag `latest` luôn được kéo lại từ GHCR.
 - Mọi lần chạy `deploy.sh` (tay hay CD) xếp hàng bằng `flock` trên `deploy/.lock`.
-- Thứ tự khi đổi API nội bộ: deploy backend trước worker.
+- Thứ tự khi đổi API nội bộ (`/internal/*`, chỉ thêm): deploy backend trước worker. Cả hai ở repo `virtual-office-backend` và
+  hai workflow chạy song song, nên merge phần backend trước, chờ `backend.yml` deploy xong rồi mới merge phần worker.
 - Migration Flyway chạy khi backend khởi động, nên mọi migration phải tương thích ngược một phiên bản (chỉ thêm cột/bảng, đổi tên qua 2 lần deploy), nếu không rollback sẽ hỏng.
 - Xem trạng thái và log: `dc ps`, `dc logs -f --tail=100 backend`.
 
 ## Deploy tự động (CD)
 
-Mỗi phần có workflow riêng, chỉ chạy khi thư mục của nó đổi: `backend.yml` (`backend/`), `worker.yml` (`agent-runtime/`),
-`web.yml` (`web/`), `kit.yml` (`blender/`), `edge.yml` (`deploy/`). Push lên `main` → test xanh → image của service đó lên GHCR
-→ job `deploy` (workflow dùng chung `deploy.yml`) SSH vào VPS, kéo `main` mới nhất rồi `deploy/deploy.sh <service> <sha>`.
-`edge.yml` không có image: nó kiểm `Caddyfile`/compose/script rồi `deploy.sh edge`.
-Các lần deploy xếp hàng bằng `flock deploy/.lock` trên VPS. Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
+Mỗi repo tự deploy service của mình:
+
+| Repo | Workflow | Service deploy | Package GHCR |
+|---|---|---|---|
+| `virtual-office-backend` | `backend.yml` (`backend/`), `worker.yml` (`agent-runtime/`) | `backend`, `worker` | `virtual-office-backend`, `virtual-office-worker` |
+| `virtual-office-web` | `web.yml` | `web` | `virtual-office-web` |
+| `virtual-office-kit` | `kit.yml` | `kit` | `virtual-office-kit` |
+| `virtual-office` (repo này) | `edge.yml` (`deploy/`) | `edge` | không có |
+
+Push lên `main` → test xanh → image của service lên GHCR → job `deploy` gọi workflow dùng chung
+`philconal/virtual-office/.github/workflows/deploy.yml@main` (repo này public nên repo khác gọi được), SSH vào VPS, kéo `main`
+mới nhất của repo hạ tầng rồi `deploy/deploy.sh <service> <sha>`. `sha` là commit của repo gọi. Các lần deploy xếp hàng bằng
+`flock deploy/.lock` trên VPS. Chưa đặt `DEPLOY_HOST` ở repo nào thì job deploy của repo đó bị bỏ qua.
+
+Bật một lần:
 
 1. Trên VPS, tạo user deploy thuộc nhóm `docker` và có quyền ghi bản clone. Sinh khoá riêng cho CI:
    `ssh-keygen -t ed25519 -N '' -f vo-deploy`. Thêm `vo-deploy.pub` vào `~/.ssh/authorized_keys` của user đó,
-   đứng đầu dòng là `restrict ` (tắt port forwarding, agent, pty).
-2. GitHub → Settings → Environments → tạo `production` (có thể bật "Required reviewers" để mỗi lần deploy chờ bấm duyệt).
-3. Settings → Secrets and variables → Actions:
-   - Secrets: `DEPLOY_SSH_KEY` = nội dung file `vo-deploy`; `DEPLOY_KNOWN_HOSTS` = kết quả `ssh-keyscan -t ed25519 <host>`
+   đứng đầu dòng là `restrict ` (tắt port forwarding, agent, pty). Bốn repo dùng chung một khoá.
+2. Quyền package GHCR (chỉ làm được trên giao diện GitHub). Package do repo `virtual-office` tạo nên đang chỉ cho repo đó
+   ghi; thiếu bước này thì job `image` của repo mới lỗi `denied: permission_denied: write_package`.
+   Với từng package: github.com/users/philconal/packages/container/package/`<package>` → Package settings →
+   "Manage Actions access" → "Add Repository" → chọn repo → Role **Write**:
+   - `virtual-office-backend`, `virtual-office-worker` → `virtual-office-backend`;
+   - `virtual-office-web` → `virtual-office-web`;
+   - `virtual-office-kit` → `virtual-office-kit`.
+   Sau đó vào tab Actions của repo đó → run `main` lỗi → "Re-run failed jobs". Có thể gỡ quyền của repo `virtual-office`
+   khỏi 4 package (repo này không còn build image).
+3. Làm ở **mỗi repo** (`virtual-office`, `-backend`, `-web`, `-kit`; tài khoản cá nhân không có secret cấp org):
+   - Settings → Environments → tạo `production` (có thể bật "Required reviewers" để mỗi lần deploy chờ bấm duyệt).
+   - Secrets của environment `production` (không đặt ở cấp repo: job deploy chạy trong workflow của repo hạ tầng, nhưng
+     environment là của repo gọi, nên secret environment luôn tới được, không phụ thuộc `secrets: inherit` giữa hai repo):
+     `DEPLOY_SSH_KEY` = nội dung file `vo-deploy`; `DEPLOY_KNOWN_HOSTS` = kết quả `ssh-keyscan -t ed25519 <host>`
      (đối chiếu fingerprint với `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` chạy trên VPS).
-   - Variables (cấp repo, không phải cấp environment, vì điều kiện `if` của job đọc trước khi vào environment):
-     `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn bản clone, vd `/opt/virtual-office`).
-4. Bật bảo vệ nhánh `main` để chỉ code đã qua test mới tới được job này (xem README: check theo đường dẫn không đặt làm bắt buộc được).
+   - Variables cấp repo (không phải cấp environment, vì điều kiện `if` của job đọc trước khi vào environment):
+     `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn bản clone repo hạ tầng, vd `/opt/virtual-office`).
+4. Bật bảo vệ nhánh `main` ở mỗi repo để chỉ code đã qua test mới tới được job này (xem README: check theo đường dẫn không đặt làm bắt buộc được).
 
 - Bản clone trên VPS nằm ở trạng thái detached HEAD ở `main` của lần deploy gần nhất. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
 - Đổi compose của một service (env, volume) chỉ có hiệu lực ở lần deploy kế tiếp của service đó; `postgres`, `backup` không có
   workflow riêng: sau khi `edge.yml` chạy xong thì `dc up -d postgres backup`.
+- `deploy.sh` chỉ so "tag mới cũ hơn tag đang chạy" được với commit của repo hạ tầng (`edge`); sha của backend, worker, web,
+  kit nằm ở repo khác nên không so được và luôn deploy. Vì vậy đừng "Re-run" một run CD cũ của các repo đó trừ khi muốn lùi bản.
 - Rollback tay khi đã có CD: `FORCE=1 deploy/deploy.sh <service> <sha cũ>` (tag cũ xem ở `tags.env` hoặc lịch sử run của workflow).
-- Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
+- Chạy lại một lần deploy: tab Actions của repo tương ứng → run → "Re-run jobs".
 
 ## Giám sát
 
