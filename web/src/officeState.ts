@@ -1,6 +1,9 @@
 // Office state on the client: what each agent is doing and what it said, built from runtime events.
 export type Status = "idle" | "working" | "waiting";
-export type Agent = { id: string; name: string; role: string; avatar: "human" | "robot"; status: Status };
+export const STATUS_LABEL: Record<Status, string> = { idle: "rảnh", working: "đang làm", waiting: "chờ duyệt" };
+export type Agent = {
+  id: string; name: string; role: string; avatar: "human" | "robot"; status: Status; deskSeat: string | null; avatarColor: string;
+};
 export type LogEntry = { kind: "user" | "agent" | "tool" | "error"; text: string; taskId: string | null; ts: string };
 export type PendingApproval = { approvalId: string; tool: string; argsPreview: string };
 export type Approval = {
@@ -46,8 +49,17 @@ function entry(e: OfficeEvent): LogEntry | null {
 export function reduce(state: State, e: OfficeEvent): State {
   if (e.type === "SNAPSHOT") {
     const agents = { ...state.agents };
-    for (const [id, status] of Object.entries(e.payload.agents as Record<string, Status>))
-      if (agents[id]) agents[id] = { ...agents[id], status };
+    for (const [id, v] of Object.entries(e.payload.agents as Record<string, Status | Partial<Agent>>))
+      if (agents[id]) agents[id] = { ...agents[id], ...(typeof v === "string" ? { status: v } : v) };
+    return { agents };
+  }
+  if ((e.type === "AGENT_CREATED" || e.type === "AGENT_UPDATED") && e.agentId) {
+    const { status: _status, ...fields } = e.payload.agent as Agent;
+    const prev = state.agents[e.agentId] ?? { status: "idle", log: [], pendingApproval: null };
+    return { agents: { ...state.agents, [e.agentId]: { ...prev, ...fields } } };
+  }
+  if (e.type === "AGENT_DELETED" && e.agentId) {
+    const { [e.agentId]: _, ...agents } = state.agents;
     return { agents };
   }
   if (e.type === "APPROVAL_DECIDED") {
@@ -68,7 +80,9 @@ export function reduce(state: State, e: OfficeEvent): State {
   return { agents: { ...state.agents, [a.id]: next } };
 }
 
-/** Agent number i works (or waits for approval) at desk workspace-(i+1) and rests in the lounge at lounge-(i+1). */
-export function seatFor(i: number, status: Status, seats: Seat[]): Seat | undefined {
-  return seats.find((s) => s.id === `${status === "idle" ? "lounge" : "workspace"}-${i + 1}`);
+export function seatFor(agent: Agent, status: Status, seats: Seat[], taken: Set<string>): Seat | undefined {
+  if (!agent.deskSeat) return undefined;
+  if (status !== "idle") return seats.find((s) => s.id === agent.deskSeat);
+  const free = (zone: string) => seats.find((s) => s.zone === zone && !taken.has(s.id));
+  return free("lounge") ?? free("meeting_room");
 }

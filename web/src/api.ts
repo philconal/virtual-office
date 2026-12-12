@@ -34,6 +34,37 @@ export async function getJSON<T>(url: string): Promise<T> {
 
 export const getAgents = () => getJSON<Agent[]>("/api/agents");
 
+export type ApprovalMode = "auto" | "ask";
+export type ToolConfig = { name: string; approval: ApprovalMode; connection?: string | null };
+export type AgentInput = {
+  name: string; role: string; avatar: "human" | "robot"; avatarColor: string; systemPrompt: string; model: string;
+  temperature: number; deskSeat: string | null; maxSteps: number; tools: ToolConfig[];
+};
+export type AgentDetail = AgentInput & { id: string; version: number; status: Agent["status"] };
+export type CatalogTool = { name: string; description: string; readOnly: boolean; requires?: string | null };
+export type Catalog = { builtin: CatalogTool[]; connections: { id: string; name: string; kind: string; tools: CatalogTool[] }[] };
+
+const GONE = "Agent không còn tồn tại";
+
+async function agentCall<T>(url: string, init: RequestInit & { headers?: Record<string, string> }, failed: string): Promise<T> {
+  const r = await request(url, init);
+  const body = r.status === 204 ? null : await r.json().catch(() => null);
+  if (r.status === 404) throw new Error(GONE);
+  if (!r.ok) throw new Error(body?.error ?? `${failed} (${r.status})`);
+  return body;
+}
+
+const json = (method: string, input: AgentInput, headers: Record<string, string> = {}) =>
+  ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(input) });
+
+export const getAgent = (slug: string) => agentCall<AgentDetail>(`/api/agents/${slug}`, {}, "Tải agent thất bại");
+export const createAgent = (input: AgentInput) => agentCall<AgentDetail>("/api/agents", json("POST", input), "Tạo agent thất bại");
+export const updateAgent = (slug: string, version: number, input: AgentInput) =>
+  agentCall<AgentDetail>(`/api/agents/${slug}`, json("PUT", input, { "If-Match": String(version) }), "Lưu agent thất bại");
+export const archiveAgent = (slug: string) => agentCall<null>(`/api/agents/${slug}`, { method: "DELETE" }, "Xoá agent thất bại");
+export const getTools = () => getJSON<Catalog>("/api/tools");
+export const getModels = () => getJSON<string[]>("/api/models");
+
 export async function sendTask(agentId: string, text: string): Promise<void> {
   const r = await request(`/api/agents/${agentId}/tasks`, {
     method: "POST",
