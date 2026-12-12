@@ -36,6 +36,9 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
 .send.reject { background: #ff8a7a; }
 .connections { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
 .section { font-weight: 600; }
+progress { width: 100%; accent-color: #f2b544; }
+progress.over { accent-color: #ff8a7a; }
+.banner { top: 14px; left: 50%; transform: translateX(-50%); max-width: 520px; color: #ff8a7a; }
 .approval { display: flex; flex-direction: column; gap: 6px; padding: 9px; border-radius: 8px; background: rgba(111,168,255,0.12); }
 .approval pre { max-height: 160px; overflow: auto; margin: 6px 0 0; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
 .approval-actions { display: flex; gap: 6px; }

@@ -111,8 +111,17 @@ your machine (the app, or `ollama serve`):
 ollama pull qwen3
 ```
 
-`web_search` (Research Agent) needs an `anthropic:*` model and `ANTHROPIC_API_KEY` in `.env`; on Ollama its tasks
-fail with that error. Change models with SQL; the change applies to tasks created afterwards:
+`anthropic:*` models use the workspace's own key: the owner adds it under "Kết nối" (Anthropic API key, checked
+against `GET /v1/models`). Without one the task fails with "Workspace chưa có API key Anthropic"; for local dev only,
+`ALLOW_ENV_ANTHROPIC_KEY=true` lets the worker fall back to `ANTHROPIC_API_KEY` from `.env`. `web_search` (Research
+Agent) needs an `anthropic:*` model; on Ollama its tasks fail with that error.
+
+Usage is billed per workspace from the prices in `app.pricing` (`backend/src/main/resources/application.yml`, USD per
+million tokens; a model missing there costs 0 and logs a warning). Once this month's spend reaches the workspace budget
+(default 20 USD, owner edits it under "Chi phí"), `anthropic:*` tasks stay queued until the budget is raised or the
+month rolls over (UTC); Ollama and `demo` tasks keep running.
+
+Change models with SQL; the change applies to tasks created afterwards:
 
 ```bash
 docker compose exec postgres psql -U postgres -d virtual_office -c "UPDATE agents SET model = 'demo'"   # no Ollama, no key
@@ -122,7 +131,7 @@ docker compose exec postgres psql -U postgres -d virtual_office -c "UPDATE agent
 
 Worker environment (set in `docker-compose.yml`, the optional ones come from `.env`): `BACKEND_URL`,
 `INTERNAL_TOKEN`, `DATABASE_URL` (the same Postgres; LangGraph checkpoints live in schema `langgraph`),
-`OLLAMA_BASE_URL` (default `http://host.docker.internal:11434`), `ANTHROPIC_API_KEY` (optional), `WORKSPACE_ROOT`
+`OLLAMA_BASE_URL` (default `http://host.docker.internal:11434`), `ANTHROPIC_API_KEY` + `ALLOW_ENV_ANTHROPIC_KEY` (optional, dev only), `WORKSPACE_ROOT`
 (`/workspace`), `WORKER_CONCURRENCY` (default 4).
 
 ### GitHub tools and approvals
