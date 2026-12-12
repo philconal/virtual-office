@@ -1,0 +1,9 @@
+**/node_modules
+**/.venv
+backend/target
+web/dist
+.git
+.superpowers
+blender/assets
+blender/**/*.blend
+blender/**/*.blend1
