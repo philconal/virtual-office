@@ -12,12 +12,8 @@
 		respond 404
 	}
 
-	@actuator {
-		path /actuator/*
-		not path /actuator/health
-	}
-	handle @actuator {
-		respond 404
+	handle /actuator/health {
+		reverse_proxy backend:8080
 	}
 
 	handle /api/* {
