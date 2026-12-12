@@ -12,6 +12,7 @@ import json
 import math
 import os
 import random
+import struct
 
 import bpy
 import bmesh
@@ -600,6 +601,7 @@ def import_model_variants(asset_id):
 # Character space: faces -Y, feet on the floor at the origin. Sit clips assume a seat top at 0.52 m centred on
 # the origin and, for typing, a keyboard 0.37 m in front of the seat centre.
 
+UAL = os.path.join(ASSETS, "characters", "ual")
 CHAR = os.path.join(ASSETS, "characters", "ubc", "Universal Base Characters[Standard]")
 OUTFIT = (  # (garment, dominant-bone prefixes, offset out of the skin m, rings grown past its region, material)
     ("Shoes", ("foot", "ball"), 0.014, 1, "shoes"),
@@ -795,6 +797,92 @@ def build_agent(col):
     arm.parent = r
     dress(body)
     animate(arm)
+    import_walk_clips(arm)
+
+
+def import_walk_clips(arm):
+    """Walk and Run from the Universal Animation Library (same bone names), kept in place; skipped when it is absent."""
+    if not os.path.isdir(UAL):
+        print(f"!! no animation library at {UAL}: skipping Walk/Run (agents glide)")
+        return
+    path = next((os.path.join(d, f) for d, _, fs in os.walk(UAL) for f in sorted(fs) if f.lower().endswith((".glb", ".gltf"))), None)
+    assert path, f"no .glb/.gltf in {UAL}"
+    before = set(bpy.data.actions)
+    new = import_gltf(path)
+    src = next(o for o in new if o.type == "ARMATURE")
+    pulled = {a.name.lower().split("|")[-1]: a for a in set(bpy.data.actions) - before}
+    flat = [i for i, v in enumerate(src.data.bones["root"].matrix_local.to_3x3().transposed()) if abs(v.z) < 0.5]
+    for name, wanted in (("Walk", ("walk_loop", "walk")), ("Run", ("jog_fwd_loop", "sprint_loop", "run"))):
+        act = pulled[next(w for w in wanted if w in pulled)].copy()
+        act.name, act.use_fake_user = name, True
+        for layer in act.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for fc in bag.fcurves:
+                        if fc.data_path == 'pose.bones["root"].location' and fc.array_index in flat:
+                            first = fc.keyframe_points[0].co[1]
+                            for k in fc.keyframe_points:
+                                k.co[1] = k.handle_left[1] = k.handle_right[1] = first
+    for o in new:
+        bpy.data.objects.remove(o)
+    for a in pulled.values():
+        bpy.data.actions.remove(a)
+
+
+ROBOT_BLOCKS = (  # bone, rounded block (width, depth) across the bone, fraction of the bone it spans, material
+    ("clavicle_l", (0.09, 0.09), 1.0, "body"), ("clavicle_r", (0.09, 0.09), 1.0, "body"),
+    ("upperarm_l", (0.085, 0.085), 0.9, "body"), ("upperarm_r", (0.085, 0.085), 0.9, "body"),
+    ("lowerarm_l", (0.07, 0.07), 0.95, "body"), ("lowerarm_r", (0.07, 0.07), 0.95, "body"),
+    ("hand_l", (0.08, 0.05), 1.0, "joint"), ("hand_r", (0.08, 0.05), 1.0, "joint"),
+    ("thigh_l", (0.13, 0.13), 0.92, "body"), ("thigh_r", (0.13, 0.13), 0.92, "body"),
+    ("calf_l", (0.105, 0.105), 0.92, "body"), ("calf_r", (0.105, 0.105), 0.92, "body"),
+    ("pelvis", (0.30, 0.2), 1.0, "joint"), ("spine_02", (0.33, 0.22), 1.0, "body"),
+    ("spine_03", (0.40, 0.25), 1.0, "body"), ("neck_01", (0.07, 0.07), 1.0, "joint"),
+)
+
+
+def build_robot(col):
+    """White robot on the same skeleton as the office worker: one rounded block per bone, 100% weight on that
+    bone, so every clip of Agent_Armature plays on it. The chest panel is MI_ShirtOxford, tinted per agent."""
+    r = root(col)
+    src = bpy.data.objects["Agent_Armature"]
+    arm = src.copy()
+    arm.data = src.data.copy()
+    arm.name = "Robot_Armature"
+    arm.parent = r
+    col.objects.link(arm)
+    arm.animation_data.action = bpy.data.actions["Idle"]
+    mats = {"body": material("MI_RobotWhite", (0.9, 0.91, 0.92), rough=0.35),
+            "joint": material("MI_RobotGrey", (0.3, 0.32, 0.35), rough=0.45, metal=0.5),
+            "screen": material("MI_RobotScreen", (0.02, 0.05, 0.07), emit=(0.25, 0.85, 1.0), emit_strength=3)}
+
+    def block(bone, size, loc, mat, rot=(0, 0, 0), radius=0.02):
+        o = soft_box(bone, size, loc, mats.get(mat, mat), arm, radius, rot)
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        mod = o.modifiers.new("Armature", "ARMATURE")
+        mod.object = arm
+        o.select_set(False)
+        return o
+
+    for bone, (w, d), span, mat in ROBOT_BLOCKS:
+        b = arm.data.bones[bone]
+        head, tail = b.head_local, b.tail_local
+        axis = tail - head
+        length = axis.length * span
+        rot = axis.to_track_quat("Z", "Y").to_euler()
+        block(bone, (w, d, length), (head + tail) / 2, mat, rot, radius=min(w, d, length) * 0.3)
+    head = arm.data.bones["Head"]
+    hc = (head.head_local + head.tail_local) / 2
+    block("Head", (0.24, 0.21, 0.2), hc + Vector((0, 0, 0.02)), "body", radius=0.05)
+    block("Head", (0.17, 0.02, 0.1), hc + Vector((0, -0.105, 0.03)), "screen", radius=0.008)
+    block("Head", (0.03, 0.03, 0.06), hc + Vector((0, 0, 0.15)), "joint", radius=0.01)
+    for side, s in (("l", 1), ("r", -1)):
+        f = arm.data.bones[f"foot_{side}"]
+        block(f"foot_{side}", (0.11, 0.27, 0.07), (f.head_local.x, f.head_local.y - 0.03, 0.045), "joint", radius=0.025)
+    block("spine_03", (0.22, 0.02, 0.14), (0, arm.data.bones["spine_03"].head_local.y - 0.115, 1.43), M["shirt"], radius=0.008)
 
 
 # ---------- layout: where every instance goes ----------
@@ -862,10 +950,10 @@ def layout():
         add("SM_MeetingChair", 3.8, y, rz=deg(-90 + rng.uniform(-12, 12)))
         add("SM_MeetingChair", 5.7, y, rz=deg(90 + rng.uniform(-12, 12)))
     add("SM_Bookshelf", 6.8, 3.2, rz=deg(-90))
-    add("SM_Bookshelf", 6.8, 4.15, rz=deg(-90))
-    add("SM_Sideboard", 6.75, 7.6, rz=deg(-90))
-    add("SM_TV", 7.0, 7.6, 1.5, deg(-90))
-    add("potted_plant_04", 6.75, 8.35, 0.68)
+    add("SM_Bookshelf", 3.4, 2.78, rz=deg(180))
+    add("SM_Sideboard", 6.75, 8.3, rz=deg(-90))
+    add("SM_TV", 7.0, 8.3, 1.5, deg(-90))
+    add("potted_plant_04", 6.75, 9.05, 0.68)
     return P
 
 
@@ -1034,6 +1122,9 @@ def main():
         col = use_collection("CH_Agent")
         build_agent(col)
         protos.append(col)
+        col = use_collection("CH_Robot")
+        build_robot(col)
+        protos.append(col)
     else:
         print(f"!! no character pack at {CHAR}: skipping CH_Agent (see README)")
     for col in protos:
@@ -1093,6 +1184,15 @@ def main():
     missing = used - {name for name, _, _ in report}
     assert not missing, f"layout uses props that were not exported: {missing}"
     assert os.path.getsize(os.path.join(OUT, "preview_office.png")) > 10_000, "preview render missing"
+    if os.path.isdir(CHAR):
+        want = {"Idle", "Sit_Idle", "Sit_Typing"} | ({"Walk", "Run"} if os.path.isdir(UAL) else set())
+        for name in ("CH_Agent", "CH_Robot"):
+            with open(os.path.join(KIT, "items", name, name + ".glb"), "rb") as f:
+                f.seek(12)
+                doc = json.loads(f.read(struct.unpack("<I", f.read(4))[0] + 4)[4:])
+            clips = {a["name"] for a in doc["animations"]}
+            assert want <= clips, f"{name}.glb lacks clips {want - clips}"
+        assert "MI_ShirtOxford" in {m["name"] for m in doc["materials"]}, "CH_Robot lost its tintable chest panel"
     assert {s["zone"] for s in seats} == {"workspace", "meeting_room", "lounge"}, "seats landed in the wrong zones"
     print(f"{len(entries)} instances of {len(used)} props, {len(seats)} seats -> kit/layout.json\nOK -> {OUT}")
 

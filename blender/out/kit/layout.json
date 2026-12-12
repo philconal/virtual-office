@@ -793,18 +793,18 @@
   {
    "prop": "SM_Bookshelf",
    "position": [
-    6.8,
+    3.4,
     0.0,
-    -4.15
+    -2.78
    ],
-   "rotationY": -1.5708
+   "rotationY": 3.1416
   },
   {
    "prop": "SM_Sideboard",
    "position": [
     6.75,
     0.0,
-    -7.6
+    -8.3
    ],
    "rotationY": -1.5708
   },
@@ -813,7 +813,7 @@
    "position": [
     7.0,
     1.5,
-    -7.6
+    -8.3
    ],
    "rotationY": -1.5708
   },
@@ -822,7 +822,7 @@
    "position": [
     6.75,
     0.68,
-    -8.35
+    -9.05
    ],
    "rotationY": 0.0
   }

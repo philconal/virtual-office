@@ -79,6 +79,7 @@ After logging in you see three agents:
 
 Walk with WASD, orbit with the mouse, scroll to zoom; click an agent (or pick it in the list) and give it a task.
 It walks to its desk while it works, back to the lounge when done; its messages and tool calls show in the panel.
+Agents find their way around walls and furniture (A* on a 0.25 m grid, 1.2 m/s, `Walk` clip when the avatar has one, otherwise they slide). There is no dynamic avoidance: two agents heading for the same narrow spot walk through each other. A seat that is boxed in (changed layout) is not an error: the agent stops at the nearest free spot and logs a console warning.
 
 Tasks queue in Postgres. The worker (`agent-runtime/`, Python + LangGraph) claims them and builds each agent from
 its row in the `agents` table (model, prompt, tools); the Assistant's sub-tasks go through the same queue.
@@ -96,6 +97,9 @@ Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / 
 `postgres` (data in the `pgdata` volume), `backend` on :8080, `worker` (runs the agents; reads this repo through a
 read-only mount at `/workspace`), `web` (Vite dev server, proxies `/api` and `/ws` to the backend).
 `docker compose down` stops everything and keeps the data.
+
+Two backend instances (events and presence fan out through Postgres LISTEN/NOTIFY):
+`API_URL=http://caddy:8080 docker compose --profile scale up --scale backend=2` (Caddy round-robins; also on :8090). `backend` publishes a host port from the range 8080-8089, so with one replica it is 8080 unless that port is taken; check `docker compose ps` if the host-side Vite dev server cannot reach it.
 
 ### Models
 
@@ -120,6 +124,24 @@ Worker environment (set in `docker-compose.yml`, the optional ones come from `.e
 `INTERNAL_TOKEN`, `DATABASE_URL` (the same Postgres; LangGraph checkpoints live in schema `langgraph`),
 `OLLAMA_BASE_URL` (default `http://host.docker.internal:11434`), `ANTHROPIC_API_KEY` (optional), `WORKSPACE_ROOT`
 (`/workspace`), `WORKER_CONCURRENCY` (default 4).
+
+### GitHub tools and approvals
+
+The backend stores GitHub tokens encrypted with `MASTER_KEY` (base64 of exactly 32 bytes; a wrong length stops it from
+starting). Add it to `.env` before `docker compose up`:
+
+```bash
+MASTER_KEY=$(openssl rand -base64 32)
+```
+
+Create a fine-grained personal access token on GitHub (Settings → Developer settings → Fine-grained tokens), limited
+to the repos the agents may touch, with **Contents: Read** and **Pull requests: Read and write**. Paste it under
+"Kết nối" in the web sidebar; the list then shows the GitHub login and how many tools the connection offers. The token
+is never sent back by the API.
+
+Read-only GitHub tools run on their own. Tools with side effects (for example a PR review) pause the agent: it stands
+at its desk and an approval card appears in its panel; "Phê duyệt" runs the tool, "Từ chối" (with an optional reason)
+tells the agent it was rejected.
 
 Web without Docker: `cd web && npm install && npm run dev` proxies to `http://localhost:8080` (override with `API_URL`).
 
