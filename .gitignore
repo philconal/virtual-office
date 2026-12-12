@@ -1,11 +1,5 @@
-*.blend1
 .DS_Store
-node_modules/
-web/dist/
-agent-runtime/.venv/
-agent-runtime/data/
 .env
-__pycache__/
 deploy/.env
 deploy/tags.env*
 deploy/.lock

@@ -13,7 +13,7 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build: ../virtual-office-backend/backend
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/virtual_office
       DB_USER: postgres
@@ -46,7 +46,7 @@ services:
         condition: service_healthy
 
   worker:
-    build: ./agent-runtime
+    build: ../virtual-office-backend/agent-runtime
     environment:
       BACKEND_URL: http://backend:8080
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
@@ -59,7 +59,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./:/workspace:ro
+      # repo the Coding Agent reads (read-only); the worker refuses .env files inside it
+      - ${WORKSPACE_DIR:-.}:/workspace:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -71,7 +72,8 @@ services:
     environment:
       API_URL: ${API_URL:-http://backend:8080}
     volumes:
-      - .:/app
+      - ../virtual-office-web:/app/web
+      - ../virtual-office-kit/out/kit:/app/virtual-office-kit/out/kit:ro
       - web_node_modules:/app/web/node_modules
     ports:
       - "${WEB_PORT:-5173}:5173"

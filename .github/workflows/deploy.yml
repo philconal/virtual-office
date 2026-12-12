@@ -1,7 +1,9 @@
 name: deploy
 
-# Gọi từ backend/worker/web/kit/edge.yml sau khi image của commit đã lên GHCR: VPS kéo main mới nhất (compose, Caddyfile,
-# deploy.sh) rồi chạy deploy.sh cho đúng một service; script tự rollback service đó khi không healthy.
+# Gọi từ edge.yml ở đây và từ backend/worker.yml (virtual-office-backend), web.yml (virtual-office-web), kit.yml
+# (virtual-office-kit) qua `uses: philconal/virtual-office/.github/workflows/deploy.yml@main`, sau khi image của commit đã
+# lên GHCR: VPS kéo main mới nhất của repo này (compose, Caddyfile, deploy.sh) rồi chạy deploy.sh cho đúng một service;
+# script tự rollback service đó khi không healthy. github.sha, vars và environment là của repo gọi.
 on:
   workflow_call:
     inputs:
