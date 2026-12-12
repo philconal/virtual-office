@@ -96,14 +96,17 @@ Open http://localhost:5173 (or your `WEB_PORT`) and log in with `ADMIN_EMAIL` / 
 `postgres` (data in the `pgdata` volume), `backend` on :8080, `web` (Vite dev server, proxies `/api` and `/ws` to
 the backend). `docker compose down` stops everything and keeps the data.
 
-Pretend to be the worker after giving the Coding Agent a task (bash):
+Pretend to be the worker (bash or zsh, from the repo root). First give an agent a task in the web app, otherwise
+there is nothing to claim:
 
 ```bash
-set -a; . ./.env; set +a
-H='-H Content-Type:application/json -H X-Internal-Token:'"$INTERNAL_TOKEN"
-E=$(curl -s $H -d '{"workerId":"cli"}' localhost:8080/internal/executions/claim | python3 -c 'import sys,json;print(json.load(sys.stdin)["executionId"])')
-curl -s $H -d '{"workerId":"cli","type":"AGENT_MESSAGE","payload":{"text":"Đang đọc README"}}' localhost:8080/internal/executions/$E/events
-curl -s $H -d '{"workerId":"cli","type":"TASK_COMPLETED","payload":{"result":"Xong"}}' localhost:8080/internal/executions/$E/events
+T=$(grep '^INTERNAL_TOKEN=' .env | cut -d= -f2-)
+U=localhost:8080/internal/executions
+E=$(curl -sSf -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli"}' "$U/claim" | sed -n 's/.*"executionId":"\([^"]*\)".*/\1/p')
+if [ -z "$E" ]; then echo "Nothing claimed: give an agent a task in the web app first."; else
+  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"AGENT_MESSAGE","payload":{"text":"Đang đọc README"}}' "$U/$E/events"
+  curl -s -w '\n' -H 'Content-Type: application/json' -H "X-Internal-Token: $T" -d '{"workerId":"cli","type":"TASK_COMPLETED","payload":{"result":"Xong"}}' "$U/$E/events"
+fi
 ```
 
 Web without Docker: `cd web && npm install && npm run dev` proxies to `http://localhost:8080` (override with `API_URL`).

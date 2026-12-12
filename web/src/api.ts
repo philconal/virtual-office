@@ -46,7 +46,6 @@ export async function sendTask(agentId: string, text: string): Promise<void> {
 export const eventsUrl = (loc: { protocol: string; host: string }, token: string) =>
   `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws?token=${encodeURIComponent(token)}`;
 
-/** Keeps a WebSocket open; on close it checks /api/me and logs out on 401, otherwise reconnects after 2 s. Each (re)connect starts with a SNAPSHOT event. */
 export function connectEvents(token: string, onEvent: (e: OfficeEvent) => void, onOpen: (open: boolean) => void): () => void {
   let ws: WebSocket, timer: ReturnType<typeof setTimeout>, closed = false;
   const retry = () => { if (!closed) timer = setTimeout(open, 2000); };

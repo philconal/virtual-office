@@ -97,3 +97,33 @@ test("closed socket with a valid token reconnects after 2 s", async () => {
   expect(sockets).toHaveLength(2);
   expect(logouts).toBe(0);
 });
+
+test("dispose while /api/me is pending does not reconnect", async () => {
+  vi.useFakeTimers();
+  store.set(TOKEN_KEY, "t");
+  let answer!: (r: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+  vi.stubGlobal("fetch", fetch);
+  const dispose = connectEvents("t", () => {}, () => {});
+  sockets[0].onclose?.();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  dispose();
+  answer(new Response("{}", { status: 200 }));
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(sockets).toHaveLength(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("dispose clears the pending reconnect timer", async () => {
+  vi.useFakeTimers();
+  store.set(TOKEN_KEY, "t");
+  vi.stubGlobal("fetch", reply(200, { email: "a@b.c" }));
+  const dispose = connectEvents("t", () => {}, () => {});
+  sockets[0].onclose?.();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(vi.getTimerCount()).toBe(1);
+  dispose();
+  expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(sockets).toHaveLength(1);
+});
