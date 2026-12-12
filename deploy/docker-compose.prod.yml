@@ -1,0 +1,101 @@
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-web:${TAG:?set TAG}
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+  backend:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-backend:${TAG:?set TAG}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/virtual_office
+      DB_USER: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      MASTER_KEY: ${MASTER_KEY:-}
+      APP_TRUSTED_PROXIES: 172.28.0.0/24
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-worker:${TAG:?set TAG}
+    environment:
+      BACKEND_URL: http://backend:8080
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/virtual_office?options=-csearch_path%3Dlanggraph
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WORKSPACE_ROOT: /workspace
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - workspace:/workspace
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: virtual_office
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d virtual_office"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backup:
+    <<: *restart
+    image: postgres:17-alpine
+    command: sh -c "apk add -q --no-cache tzdata; exec /backup.sh"
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: virtual_office
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  workspace:

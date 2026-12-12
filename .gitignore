@@ -6,3 +6,6 @@ agent-runtime/.venv/
 agent-runtime/data/
 .env
 __pycache__/
+deploy/.env
+deploy/.tag
+deploy/backups/
