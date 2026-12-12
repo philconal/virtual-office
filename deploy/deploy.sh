@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 services="backend worker web"
-usage="usage: deploy.sh <${services// /|}|all> <tag>"
+usage="usage: deploy.sh <${services// /|}|edge|all> <tag>"
 svc=${1:?$usage} new=${2:?$usage}
 dc() { docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env "$@"; }
 var() { echo "${1}_TAG" | tr '[:lower:]' '[:upper:]'; }
@@ -18,7 +18,7 @@ if [ "$svc" = all ]; then
   # lần cài đầu và khôi phục: mọi service cùng một tag
   [ -f tags.env ] && cp tags.env tags.env.old
   for s in $services; do echo "$(var "$s")=$new"; done > tags.env
-  ok() { dc up -d --pull missing --remove-orphans && for s in $services; do healthy "$s" || return 1; done; }
+  ok() { dc up -d --pull missing --remove-orphans && for s in $services edge; do healthy "$s" || return 1; done; }
   if ok; then
     rm -f tags.env.old
     echo "deployed all at $new"
@@ -28,6 +28,14 @@ if [ "$svc" = all ]; then
     exit 1
   fi
   exit
+fi
+
+if [ "$svc" = edge ]; then
+  # edge chạy caddy:2, không có tag riêng: áp Caddyfile đang checkout; kiểm trước vì container này giữ TLS cho cả hệ thống
+  dc run --rm --no-deps edge caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  if dc up -d --pull missing --no-deps --force-recreate edge && healthy edge; then echo "deployed edge at $new"; exit; fi
+  echo "deploy of edge at $new failed" >&2
+  exit 1
 fi
 
 case " $services " in *" $svc "*) ;; *) echo "$usage" >&2; exit 2 ;; esac

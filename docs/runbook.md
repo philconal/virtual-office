@@ -19,6 +19,9 @@ Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`,
 - Deploy một service: `./deploy.sh <backend|worker|web> <tag>`. Script sửa đúng dòng của service đó trong `tags.env`,
   `up -d --no-deps <service>` (service khác không restart), chờ healthcheck của chính nó tối đa 120 s.
 - Rollback tự động: health không xanh thì script ghi lại tag cũ, dựng lại service đó và thoát mã 1.
+- `edge` (Caddy biên: TLS, header bảo mật, chặn `/internal/*`, định tuyến tới `backend` và `web`) chạy image `caddy:2` với
+  `Caddyfile` mount từ `deploy/`, không có tag. Sau khi đổi `Caddyfile`: `./deploy.sh edge <sha>` kiểm cú pháp rồi mới tạo lại
+  container (chứng chỉ ở volume `caddy_data` giữ nguyên). Deploy `web` không động tới `edge`.
 - Deploy tất cả: `./deploy.sh all <sha>` ghi cùng một tag cho mọi service, chờ health của tất cả; lỗi thì trả lại `tags.env` cũ.
 - Rollback tay: `./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
 - Thứ tự khi đổi API nội bộ: deploy backend trước worker.
@@ -88,6 +91,6 @@ Task dùng model anthropic nằm ở `queued` và web hiện banner. Owner nâng
 
 ## Let's Encrypt lỗi
 
-- `dc logs web | grep -i -E "acme|tls|error"`.
-- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart web`).
+- `dc logs edge | grep -i -E "acme|tls|error"`.
+- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart edge`).
 - Chứng chỉ nằm trong volume `caddy_data`; không xoá volume này khi deploy.

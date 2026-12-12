@@ -2,9 +2,9 @@ x-restart: &restart
   restart: unless-stopped
 
 services:
-  web:
+  edge:
     <<: *restart
-    image: ghcr.io/philconal/virtual-office-web:${WEB_TAG:?set WEB_TAG}
+    image: caddy:2
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
     ports:
@@ -12,12 +12,23 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       - backend
+      - web
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-web:${WEB_TAG:?set WEB_TAG}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 5s
       timeout: 3s
       retries: 20

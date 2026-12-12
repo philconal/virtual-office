@@ -7,5 +7,5 @@ COPY blender/out/kit /src/blender/out/kit
 RUN npm run build
 
 FROM caddy:2
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/web/dist /srv
