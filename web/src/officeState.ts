@@ -1,5 +1,6 @@
 // Office state on the client: what each agent is doing and what it said, built from runtime events.
 export type Status = "idle" | "working" | "waiting";
+export const STATUS_LABEL: Record<Status, string> = { idle: "rảnh", working: "đang làm", waiting: "chờ duyệt" };
 export type Agent = {
   id: string; name: string; role: string; avatar: "human" | "robot"; status: Status; deskSeat: string | null; avatarColor: string;
 };
@@ -53,8 +54,9 @@ export function reduce(state: State, e: OfficeEvent): State {
     return { agents };
   }
   if ((e.type === "AGENT_CREATED" || e.type === "AGENT_UPDATED") && e.agentId) {
-    const prev = state.agents[e.agentId] ?? { log: [], pendingApproval: null };
-    return { agents: { ...state.agents, [e.agentId]: { ...prev, ...(e.payload.agent as Agent) } } };
+    const { status: _status, ...fields } = e.payload.agent as Agent;
+    const prev = state.agents[e.agentId] ?? { status: "idle", log: [], pendingApproval: null };
+    return { agents: { ...state.agents, [e.agentId]: { ...prev, ...fields } } };
   }
   if (e.type === "AGENT_DELETED" && e.agentId) {
     const { [e.agentId]: _, ...agents } = state.agents;

@@ -19,6 +19,8 @@
 .panel { top: 14px; right: 14px; bottom: 14px; width: 360px; display: flex; flex-direction: column; gap: 8px; }
 .panel-head { display: flex; justify-content: space-between; align-items: flex-start; }
 .close { all: unset; cursor: pointer; font-size: 20px; padding: 0 4px; }
+.panel-actions { display: flex; align-items: center; gap: 6px; }
+.edit { border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 4px 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .entry { padding: 7px 9px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
 .entry.user { background: #31455f; align-self: flex-end; max-width: 85%; }

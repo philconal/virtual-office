@@ -5,7 +5,8 @@ import {
   TOKEN_KEY, type Connection,
 } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
-import { reduce, seatFor, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State, type Status } from "./officeState";
+import { Builder } from "./Builder";
+import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
 import { AgentAvatar, Office, Player, type Layout } from "./Scene";
 import "./ui.css";
 
@@ -20,8 +21,6 @@ function office(s: State | null, a: Action): State | null {
 
 const loadApprovals = (dispatch: Dispatch<Action>) =>
   getPendingApprovals().then((approvals) => dispatch({ kind: "approvals", approvals }), () => {});
-
-const STATUS_LABEL: Record<Status, string> = { idle: "rảnh", working: "đang làm", waiting: "chờ duyệt" };
 
 type Kit = { layout: Layout; boxes: Box[]; room: Box; spawn: [number, number] };
 
@@ -87,6 +86,9 @@ function OfficeView({ token }: { token: string }) {
   const [state, dispatch] = useReducer(office, null);
   const [online, setOnline] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"office" | "builder">("office");
+  const [editing, setEditing] = useState<string | null>(null);
+  const openBuilder = (slug: string | null) => { setEditing(slug); setView("builder"); };
 
   useEffect(() => { loadKit().then(setKit, (e) => setKitError(String(e))); }, []);
   useEffect(() => connectEvents(
@@ -107,6 +109,13 @@ function OfficeView({ token }: { token: string }) {
     if (seat) taken.add(seat.id);
     seatOf[a.id] = seat;
   }
+
+  if (view === "builder")
+    return (
+      <div className="app">
+        <Builder key={editing ?? ""} slug={editing} agents={agents} seats={kit?.layout.seats ?? []} onClose={() => setView("office")} />
+      </div>
+    );
 
   return (
     <div className="app">
@@ -134,12 +143,13 @@ function OfficeView({ token }: { token: string }) {
             <span className={`dot ${a.status}`} /> {a.name} <span className="muted">· {STATUS_LABEL[a.status]}</span>
           </button>
         ))}
+        <button className="send" onClick={() => openBuilder(null)}>+ Agent mới</button>
         <Connections />
         <div className="muted hint">WASD: đi · chuột: xoay · cuộn: zoom · click agent: giao việc</div>
       </div>
 
       {current && <AgentPanel key={current.id} agent={current} onClose={() => setSelected(null)}
-        onRefresh={() => loadApprovals(dispatch)} />}
+        onRefresh={() => loadApprovals(dispatch)} onEdit={() => openBuilder(current.id)} />}
     </div>
   );
 }
@@ -185,8 +195,8 @@ function Connections() {
   );
 }
 
-function AgentPanel({ agent, onClose, onRefresh }: {
-  agent: State["agents"][string]; onClose: () => void; onRefresh: () => void;
+function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
+  agent: State["agents"][string]; onClose: () => void; onRefresh: () => void; onEdit: () => void;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -236,7 +246,10 @@ function AgentPanel({ agent, onClose, onRefresh }: {
           <div className="title">{agent.avatar === "robot" ? "🤖" : "🧑‍💻"} {agent.name}</div>
           <div className="muted">{agent.role}</div>
         </div>
-        <button className="close" onClick={onClose} aria-label="Đóng">×</button>
+        <div className="panel-actions">
+          <button className="edit" onClick={onEdit} aria-label={`Sửa ${agent.name}`}>Sửa</button>
+          <button className="close" onClick={onClose} aria-label="Đóng">×</button>
+        </div>
       </div>
       <div className="log">
         {log.length === 0 && <div className="muted">Chưa có việc nào. Giao việc ở ô bên dưới.</div>}

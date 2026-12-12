@@ -35,7 +35,7 @@ export async function getJSON<T>(url: string): Promise<T> {
 export const getAgents = () => getJSON<Agent[]>("/api/agents");
 
 export type ApprovalMode = "auto" | "ask";
-export type ToolConfig = { name: string; approval: ApprovalMode; connection?: string };
+export type ToolConfig = { name: string; approval: ApprovalMode; connection?: string | null };
 export type AgentInput = {
   name: string; role: string; avatar: "human" | "robot"; avatarColor: string; systemPrompt: string; model: string;
   temperature: number; deskSeat: string | null; maxSteps: number; tools: ToolConfig[];

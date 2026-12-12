@@ -94,6 +94,8 @@ describe("reduce", () => {
     const docs = { id: "docs", name: "Docs Agent", role: "docs", avatar: "human", status: "idle", deskSeat: "workspace-4", avatarColor: "#123456" };
     let s = reduce(initState(agents), ev("AGENT_CREATED", "docs", { agent: docs }, null));
     expect(s.agents.docs).toEqual({ ...docs, log: [], pendingApproval: null });
+    s = reduce(s, ev("AGENT_UPDATED", "docs", { agent: { ...docs, status: "working" } }));
+    expect(s.agents.docs.status).toBe("idle");
     s = reduce(s, ev("TASK_STARTED", "docs", { input: "hi" }));
     s = reduce(s, ev("AGENT_UPDATED", "docs", { agent: { ...docs, name: "Tài liệu", deskSeat: null } }));
     expect(s.agents.docs).toMatchObject({ name: "Tài liệu", deskSeat: null, log: [expect.objectContaining({ text: "hi" })] });
