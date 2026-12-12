@@ -30,8 +30,11 @@ Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`,
 
 ## Deploy tự động (CD)
 
-Push lên `main` → CI xanh → image lên GHCR → job `deploy` SSH vào VPS, `git checkout <sha>` rồi `deploy/deploy.sh all <sha>`.
-Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
+Mỗi phần có workflow riêng, chỉ chạy khi thư mục của nó đổi: `backend.yml` (`backend/`), `worker.yml` (`agent-runtime/`),
+`web.yml` (`web/`), `kit.yml` (`blender/`), `edge.yml` (`deploy/`). Push lên `main` → test xanh → image của service đó lên GHCR
+→ job `deploy` (workflow dùng chung `deploy.yml`) SSH vào VPS, kéo `main` mới nhất rồi `deploy/deploy.sh <service> <sha>`.
+`edge.yml` không có image: nó kiểm `Caddyfile`/compose/script rồi `deploy.sh edge`.
+Các lần deploy xếp hàng bằng `flock deploy/.lock` trên VPS. Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 
 1. Trên VPS, tạo user deploy thuộc nhóm `docker` và có quyền ghi bản clone. Sinh khoá riêng cho CI:
    `ssh-keygen -t ed25519 -N '' -f vo-deploy`. Thêm `vo-deploy.pub` vào `~/.ssh/authorized_keys` của user đó,
@@ -42,10 +45,12 @@ Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
      (đối chiếu fingerprint với `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` chạy trên VPS).
    - Variables (cấp repo, không phải cấp environment, vì điều kiện `if` của job đọc trước khi vào environment):
      `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn bản clone, vd `/opt/virtual-office`).
-4. Bật bảo vệ nhánh `main` (bắt buộc CI xanh) để chỉ code đã qua test mới tới được job này.
+4. Bật bảo vệ nhánh `main` để chỉ code đã qua test mới tới được job này (xem README: check theo đường dẫn không đặt làm bắt buộc được).
 
-- Bản clone trên VPS nằm ở trạng thái detached HEAD đúng sha đang chạy. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
-- Rollback tay khi đã có CD: `git checkout <sha cũ> && deploy/deploy.sh all <sha cũ>` (checkout để compose/Caddyfile khớp image cũ).
+- Bản clone trên VPS nằm ở trạng thái detached HEAD ở `main` của lần deploy gần nhất. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
+- Đổi compose của một service (env, volume) chỉ có hiệu lực ở lần deploy kế tiếp của service đó; `postgres`, `backup` không có
+  workflow riêng: sau khi `edge.yml` chạy xong thì `dc up -d postgres backup`.
+- Rollback tay khi đã có CD: `deploy/deploy.sh <service> <sha cũ>` (tag cũ xem ở `tags.env` hoặc lịch sử run của workflow).
 - Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
 
 ## Giám sát

@@ -8,4 +8,5 @@ agent-runtime/data/
 __pycache__/
 deploy/.env
 deploy/tags.env*
+deploy/.lock
 deploy/backups/

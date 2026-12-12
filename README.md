@@ -1,6 +1,6 @@
 # Virtual Office
 
-[![CI](https://github.com/philconal/virtual-office/actions/workflows/ci.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/ci.yml)
+[![backend](https://github.com/philconal/virtual-office/actions/workflows/backend.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/backend.yml) [![worker](https://github.com/philconal/virtual-office/actions/workflows/worker.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/worker.yml) [![web](https://github.com/philconal/virtual-office/actions/workflows/web.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/web.yml) [![kit](https://github.com/philconal/virtual-office/actions/workflows/kit.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/kit.yml) [![edge](https://github.com/philconal/virtual-office/actions/workflows/edge.yml/badge.svg)](https://github.com/philconal/virtual-office/actions/workflows/edge.yml)
 
 3D virtual office with AI agents. Work in progress: office props are being built first.
 
@@ -171,11 +171,19 @@ API (JSON, errors are `{"error": "..."}`; everything under `/api` except login n
 
 ### CI
 
-`.github/workflows/ci.yml` runs the `backend`, `worker` and `web` jobs on every push and pull request. On `main`, once
-all three pass, it pushes `ghcr.io/philconal/virtual-office-{backend,worker,web}` tagged with the commit SHA and `latest`.
+One workflow per deployable part, each triggered only by changes under its own folder (push and pull request):
+`backend.yml` (`backend/`), `worker.yml` (`agent-runtime/`), `web.yml` (`web/`), `kit.yml` (`blender/`: checks that
+`manifest.json` parses and every prop in `layout.json` has its `.glb`, no Blender on CI), `edge.yml` (`deploy/`: shellcheck,
+compose config, `caddy validate`). On `main`, after its test job passes, each pushes
+`ghcr.io/philconal/virtual-office-<backend|worker|web|kit>` tagged with the commit SHA and `latest`, then deploys only that
+service with `deploy/deploy.sh <service> <sha>` (see `docs/runbook.md`).
 
-Branch protection (set by hand): GitHub → Settings → Branches → add a rule for `main` → "Require status checks to pass
-before merging" → add `backend`, `worker` and `web`.
+Production layout: `edge` (official `caddy:2` + `deploy/Caddyfile`: TLS, security headers, blocks `/internal/*`) routes
+`/api`, `/ws`, `/actuator/health` to `backend`, `/kit/*` to `kit` and the rest to `web`. Running tags live in
+`deploy/tags.env`; deploying one service leaves the others running.
+
+Branch protection (set by hand): GitHub → Settings → Branches → rule for `main`. Do not add these path-filtered jobs as
+required status checks: a pull request that does not touch a folder never gets that check, and GitHub waits for it forever.
 
 ## Licenses
 
