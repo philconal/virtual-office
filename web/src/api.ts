@@ -209,9 +209,7 @@ export const peekInvite = (token: string) => publicCall<InvitePeek>(`/api/invite
 
 export async function acceptInvite(token: string, peek: InvitePeek, input: { displayName: string; password: string }): Promise<void> {
   const body = peek.existingUser ? { password: input.password } : input;
-  const { token: jwt } = await publicCall<{ token: string }>(`/api/invites/${encodeURIComponent(token)}/accept`, body);
+  const { token: jwt, workspaceId } = await publicCall<{ token: string; workspaceId: string }>(`/api/invites/${encodeURIComponent(token)}/accept`, body);
   localStorage.setItem(TOKEN_KEY, jwt);
-  setWorkspace(null);
-  const mine = (await getJSON<WorkspaceInfo[]>("/api/workspaces").catch(() => [])).filter((w) => w.name === peek.workspaceName);
-  setWorkspace(mine.at(-1)?.id ?? null);
+  setWorkspace(workspaceId);
 }
