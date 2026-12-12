@@ -73,6 +73,15 @@ describe("reduce", () => {
     expect(s.agents.coding.pendingApproval).toBeNull();
   });
 
+  it("TASK_CANCELLED clears the approval card and logs the cancel", () => {
+    let s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.x", args: {} }));
+    s = reduce(s, ev("TASK_CANCELLED", "coding"));
+    s = reduce(s, ev("AGENT_STATUS_CHANGED", "coding", { status: "idle" }));
+    expect(s.agents.coding.pendingApproval).toBeNull();
+    expect(s.agents.coding.status).toBe("idle");
+    expect(s.agents.coding.log).toEqual([expect.objectContaining({ kind: "error", text: "Task đã bị huỷ" })]);
+  });
+
   it("args preview is truncated to 2000 chars in the card model", () => {
     const diff = "x".repeat(1_000_000);
     const s = reduce(initState(agents), ev("APPROVAL_REQUESTED", "coding", { approvalId: "a1", tool: "github.x", args: { diff } }));

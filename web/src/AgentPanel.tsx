@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { decideApproval, getTaskEvents, getTasks, sendTask, TASK_PAGE, type TaskView } from "./api";
+import { cancelTask, decideApproval, getTaskEvents, getTasks, sendTask, TASK_PAGE, type TaskView } from "./api";
 import { ACTIVE, chatFromTasks, durationLabel, logFromEvents, withFirstPage } from "./history";
 import type { AgentView, LogEntry } from "./officeState";
 
@@ -57,6 +57,8 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
   const [tasks, setTasks] = useState<TaskView[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [paging, setPaging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const first = useRef(true);
 
@@ -90,6 +92,16 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
     } finally {
       setSending(false);
     }
+  };
+  const cancel = async (id: string) => {
+    setConfirming(false);
+    setError("");
+    try {
+      if (await cancelTask(id) === "cancelling") setCancelling(id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    load();
   };
   const approval = agent.pendingApproval;
   useEffect(() => { setReason(""); }, [approval?.approvalId]);
@@ -151,6 +163,16 @@ export function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
             </div>
           )}
           {error && <div className="error">{error}</div>}
+          {active && (confirming ? (
+            <div className="approval-actions" role="group" aria-label="Xác nhận huỷ">
+              <button className="send reject" onClick={() => cancel(active.id)}>Xác nhận huỷ</button>
+              <button className="send" onClick={() => setConfirming(false)}>Không</button>
+            </div>
+          ) : (
+            <button className="send reject" disabled={cancelling === active.id} onClick={() => setConfirming(true)}>
+              {cancelling === active.id ? "Đang huỷ…" : "Huỷ"}
+            </button>
+          ))}
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={`Giao việc cho ${agent.name}…`}
             aria-label={`Giao việc cho ${agent.name}`}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }} rows={3} />

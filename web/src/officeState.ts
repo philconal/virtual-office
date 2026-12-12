@@ -43,6 +43,7 @@ export function entry(e: OfficeEvent): LogEntry | null {
     case "AGENT_TOOL_COMPLETED":
       return p.error ? { kind: "error", text: `${p.tool}: ${p.preview}`, ...at } : null;
     case "TASK_FAILED": return { kind: "error", text: p.error, ...at };
+    case "TASK_CANCELLED": return { kind: "error", text: "Task đã bị huỷ", ...at };
     default: return null;
   }
 }
@@ -76,6 +77,7 @@ export function reduce(state: State, e: OfficeEvent): State {
     next.pendingApproval = { approvalId: p.approvalId, tool: p.tool, argsPreview: p.argsPreview ?? argsPreview(p.args) };
     next.status = "waiting";
   }
+  if (e.type === "TASK_CANCELLED") next.pendingApproval = null;
   const line = entry(e);
   if (line) next.log = [...a.log, line];
   return { agents: { ...state.agents, [a.id]: next } };

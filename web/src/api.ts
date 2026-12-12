@@ -135,3 +135,11 @@ export const getTasks = (agent: string, older?: TaskView) =>
     (older ? `&before=${encodeURIComponent(older.createdAt)}&beforeId=${older.id}` : ""));
 
 export const getTaskEvents = (id: string) => getJSON<OfficeEvent[]>(`/api/tasks/${id}/events`);
+
+export async function cancelTask(id: string): Promise<"cancelled" | "cancelling"> {
+  const r = await request(`/api/tasks/${id}/cancel`, { method: "POST" });
+  if (r.status === 409) throw new Error("Task đã kết thúc");
+  if (r.status === 404) throw new Error("Task không còn tồn tại");
+  if (!r.ok) throw new Error(`Huỷ task thất bại (${r.status})`);
+  return (await r.json()).status;
+}
