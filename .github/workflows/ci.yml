@@ -78,3 +78,26 @@ jobs:
           tags: |
             ghcr.io/philconal/virtual-office-${{ matrix.name }}:${{ github.sha }}
             ghcr.io/philconal/virtual-office-${{ matrix.name }}:latest
+
+  # CD: image của commit này đã lên GHCR -> VPS checkout đúng commit đó (để compose/Caddyfile khớp image) rồi chạy
+  # deploy.sh, script tự rollback khi backend không healthy. Chưa đặt biến DEPLOY_HOST thì job bị bỏ qua, CI vẫn xanh.
+  deploy:
+    needs: images
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production # hai lần push sát nhau: deploy xếp hàng, không chạy chồng lên nhau
+    steps:
+      - name: Deploy qua SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          DIR: ${{ vars.DEPLOY_PATH }}
+          SHA: ${{ github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts # ghim host key, không dùng StrictHostKeyChecking=no
+          # shellcheck disable=SC2029 # cố ý: DIR và SHA mở rộng ở runner rồi mới gửi sang VPS
+          ssh "$TARGET" "cd '$DIR' && git fetch -q origin && git checkout -q $SHA && deploy/deploy.sh $SHA"

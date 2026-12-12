@@ -20,6 +20,26 @@ Viết tắt: `dc="docker compose -f docker-compose.prod.yml"` và `export TAG=$
 - Migration Flyway chạy khi backend khởi động, nên mọi migration phải tương thích ngược một phiên bản (chỉ thêm cột/bảng, đổi tên qua 2 lần deploy), nếu không rollback sẽ hỏng.
 - Xem trạng thái và log: `dc ps`, `dc logs -f --tail=100 backend`.
 
+## Deploy tự động (CD)
+
+Push lên `main` → CI xanh → image lên GHCR → job `deploy` SSH vào VPS, `git checkout <sha>` rồi `deploy/deploy.sh <sha>`.
+Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
+
+1. Trên VPS, tạo user deploy thuộc nhóm `docker` và có quyền ghi bản clone. Sinh khoá riêng cho CI:
+   `ssh-keygen -t ed25519 -N '' -f vo-deploy`. Thêm `vo-deploy.pub` vào `~/.ssh/authorized_keys` của user đó,
+   đứng đầu dòng là `restrict ` (tắt port forwarding, agent, pty).
+2. GitHub → Settings → Environments → tạo `production` (có thể bật "Required reviewers" để mỗi lần deploy chờ bấm duyệt).
+3. Settings → Secrets and variables → Actions:
+   - Secrets: `DEPLOY_SSH_KEY` = nội dung file `vo-deploy`; `DEPLOY_KNOWN_HOSTS` = kết quả `ssh-keyscan -t ed25519 <host>`
+     (đối chiếu fingerprint với `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` chạy trên VPS).
+   - Variables (cấp repo, không phải cấp environment, vì điều kiện `if` của job đọc trước khi vào environment):
+     `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn bản clone, vd `/opt/virtual-office`).
+4. Bật bảo vệ nhánh `main` (bắt buộc CI xanh) để chỉ code đã qua test mới tới được job này.
+
+- Bản clone trên VPS nằm ở trạng thái detached HEAD đúng sha đang chạy. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
+- Rollback tay khi đã có CD: `git checkout <sha cũ> && deploy/deploy.sh <sha cũ>` (checkout để compose/Caddyfile khớp image cũ).
+- Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
+
 ## Giám sát
 
 - `https://<domain>/actuator/health` công khai, có thành phần `db`. Đăng ký một uptime checker miễn phí ping mỗi 5 phút.
