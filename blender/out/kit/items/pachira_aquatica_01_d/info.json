@@ -4,6 +4,7 @@
  "category": "plants",
  "glb": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.glb",
  "blend": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.blend",
+ "glb_ktx2": "items/pachira_aquatica_01_d/pachira_aquatica_01_d.ktx2.glb",
  "thumbnail": "items/pachira_aquatica_01_d/thumbnail.png",
  "size_m": {
   "x": 1.054,

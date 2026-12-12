@@ -4,6 +4,7 @@
  "category": "people",
  "glb": "items/CH_Agent/CH_Agent.glb",
  "blend": "items/CH_Agent/CH_Agent.blend",
+ "glb_ktx2": "items/CH_Agent/CH_Agent.ktx2.glb",
  "thumbnail": "items/CH_Agent/thumbnail.png",
  "size_m": {
   "x": 0.617,

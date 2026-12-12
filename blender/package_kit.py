@@ -2,7 +2,8 @@
 
     blender -b blender/out/office.blend -P blender/package_kit.py
 
-For every item in out/kit/items/<id>/ (the .glb comes from build_office.py) this adds <id>.blend (textures
+For every item in out/kit/items/<id>/ (the .glb comes from build_office.py, the optional .ktx2.glb from
+compress_kit.sh, so run that first) this adds <id>.blend (textures
 packed, opens on its own), thumbnail.png (transparent) and info.json; then out/kit/manifest.json,
 catalog.html and preview.png.
 """
@@ -161,6 +162,8 @@ def main():
         info = {
             "id": name, "name": vi, "category": cat,
             "glb": f"items/{name}/{name}.glb", "blend": f"items/{name}/{name}.blend",
+            **({"glb_ktx2": f"items/{name}/{name}.ktx2.glb"}
+               if os.path.exists(os.path.join(folder, name + ".ktx2.glb")) else {}),
             "thumbnail": f"items/{name}/thumbnail.png",
             # three.js axes: width x, height y, depth z; front is the side that faces the user/sitter.
             "size_m": {"x": round(size.x, 3), "y": round(size.z, 3), "z": round(size.y, 3)},

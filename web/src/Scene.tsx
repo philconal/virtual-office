@@ -1,11 +1,13 @@
 // The 3D office: Blender kit props, the walking player and the agent avatars.
 import { Environment, Html, OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Group, Object3D, Vector3 } from "three";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import type { GLTFLoader, OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
-import { avatarUrl, tintShirt } from "./avatar";
+import { assetUrl, detectKtx2, type KitItem } from "./assets";
+import { avatarId, tintShirt } from "./avatar";
 import { move, type Box } from "./collision";
 import { ZONE_LABEL } from "./minimap";
 import { findPath, nearestFree, type Grid } from "./navgrid";
@@ -22,7 +24,18 @@ export type Layout = {
 export type Positions = Record<string, [number, number]>;
 export type WalkTo = (p: [number, number]) => void;
 
-const url = (id: string) => `/items/${id}/${id}.glb`;
+export const KitItems = createContext<Record<string, KitItem>>({});
+let ktx2Loader: KTX2Loader | undefined;
+
+function useKitGLTF(id: string) {
+  const gl = useThree((s) => s.gl);
+  const item = useContext(KitItems)[id] ?? { glb: `items/${id}/${id}.glb` };
+  const ktx2 = useMemo(() => detectKtx2(gl), [gl]);
+  return useGLTF(assetUrl(item, ktx2), true, true, (loader: GLTFLoader) => {
+    ktx2Loader ??= new KTX2Loader().setTranscoderPath("/basis/").detectSupport(gl);
+    loader.setKTX2Loader(ktx2Loader as never);
+  });
+}
 const SPEED = 2.2; // m/s
 const RADIUS = 0.25;
 const WALK_SPEED = 1.2;
@@ -30,7 +43,7 @@ type Pt = [number, number];
 const UP = new Vector3(0, 1, 0);
 
 function Prop({ id, position, rotationY }: { id: string; position: number[]; rotationY: number }) {
-  const { scene } = useGLTF(url(id)); // drei decodes the kit's Draco meshes
+  const { scene } = useKitGLTF(id); // drei decodes the kit's Draco meshes
   const copy = useMemo(() => scene.clone(), [scene]);
   return <primitive object={copy} position={position} rotation-y={rotationY} />;
 }
@@ -40,7 +53,7 @@ const CEILING_Y = 3.0;
 
 /** The room shell with a cutaway: a wall (or the ceiling) between the camera and the room is hidden. */
 function Shell({ id, room }: { id: string; room: Box }) {
-  const { scene } = useGLTF(url(id));
+  const { scene } = useKitGLTF(id);
   const parts = useMemo(() => {
     const named = (test: (n: string) => boolean) => {
       const found: Object3D[] = [];
@@ -83,7 +96,7 @@ export function Office({ layout, room }: { layout: Layout; room: Box }) {
 
 /** A skinned clone of CH_Agent or CH_Robot playing one clip at a time (plain clone() breaks the bones). */
 export function useAvatar(clipFor: () => string, look: { avatar: "human" | "robot"; avatarColor?: string } = { avatar: "human" }) {
-  const { scene, animations } = useGLTF(avatarUrl(look));
+  const { scene, animations } = useKitGLTF(avatarId(look));
   const { avatarColor } = look;
   const avatar = useMemo(() => {
     const a = SkeletonUtils.clone(scene);
@@ -241,6 +254,3 @@ export function AgentAvatar({ agent, seat, stand, grid, selected, onSelect, posi
     </group>
   );
 }
-
-useGLTF.preload(url("CH_Agent"));
-useGLTF.preload(url("CH_Robot"));

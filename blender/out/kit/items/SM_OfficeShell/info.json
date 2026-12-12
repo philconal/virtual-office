@@ -4,6 +4,7 @@
  "category": "architecture",
  "glb": "items/SM_OfficeShell/SM_OfficeShell.glb",
  "blend": "items/SM_OfficeShell/SM_OfficeShell.blend",
+ "glb_ktx2": "items/SM_OfficeShell/SM_OfficeShell.ktx2.glb",
  "thumbnail": "items/SM_OfficeShell/thumbnail.png",
  "size_m": {
   "x": 11.82,

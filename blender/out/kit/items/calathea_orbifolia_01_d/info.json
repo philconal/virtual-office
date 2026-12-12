@@ -4,6 +4,7 @@
  "category": "plants",
  "glb": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.glb",
  "blend": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.blend",
+ "glb_ktx2": "items/calathea_orbifolia_01_d/calathea_orbifolia_01_d.ktx2.glb",
  "thumbnail": "items/calathea_orbifolia_01_d/thumbnail.png",
  "size_m": {
   "x": 0.226,

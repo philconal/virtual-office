@@ -6,3 +6,4 @@ agent-runtime/.venv/
 agent-runtime/data/
 .env
 __pycache__/
+blender/out/kit/basis/

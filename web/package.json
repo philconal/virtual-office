@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "scripts": {
     "test": "vitest run",
+    "basis": "cp -R node_modules/three/examples/jsm/libs/basis ../blender/out/kit/",
+    "predev": "npm run basis",
     "dev": "vite",
+    "prebuild": "npm run basis",
     "build": "tsc --noEmit && vite build"
   },
   "type": "module",
