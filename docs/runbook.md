@@ -7,7 +7,7 @@ Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`,
 ## Cài đặt lần đầu
 
 1. Cài Docker, clone repo, mở cổng 80 và 443 (UDP 443 cho HTTP/3).
-2. `cp .env.example .env && chmod 600 .env`, điền mọi giá trị (`openssl rand -hex 32` cho secret). `DOMAIN` phải trỏ A/AAAA về VPS trước khi deploy để Let's Encrypt cấp được chứng chỉ.
+2. `cp .env.example .env && chmod 600 .env`, điền mọi giá trị (`openssl rand -hex 32` cho secret, riêng `MASTER_KEY` dùng `openssl rand -base64 32`). `DOMAIN` phải trỏ A/AAAA về VPS trước khi deploy để Let's Encrypt cấp được chứng chỉ.
 3. Image GHCR riêng tư ở lần push đầu. Chọn một trong hai:
    - đổi 4 package `virtual-office-{backend,worker,web,kit}` sang Public trong GitHub (Package settings);
    - hoặc `docker login ghcr.io -u <user>` với PAT chỉ có `read:packages`.
