@@ -82,7 +82,7 @@ export function Office({ layout, room }: { layout: Layout; room: Box }) {
 }
 
 /** A skinned clone of CH_Agent or CH_Robot playing one clip at a time (plain clone() breaks the bones). */
-function useAvatar(clipFor: () => string, look: { avatar: "human" | "robot"; avatarColor?: string } = { avatar: "human" }) {
+export function useAvatar(clipFor: () => string, look: { avatar: "human" | "robot"; avatarColor?: string } = { avatar: "human" }) {
   const { scene, animations } = useGLTF(avatarUrl(look));
   const { avatarColor } = look;
   const avatar = useMemo(() => {
@@ -119,8 +119,9 @@ function useKeys() {
 }
 
 /** Third-person player: WASD relative to the camera, mouse orbits, wheel zooms (walls in the way are cut away). */
-export function Player({ boxes, grid, spawn, positions, walkRef }: {
+export function Player({ boxes, grid, spawn, positions, walkRef, onMove }: {
   boxes: Box[]; grid: Grid; spawn: [number, number]; positions: MutableRefObject<Positions>; walkRef: MutableRefObject<WalkTo | null>;
+  onMove?: (pose: { x: number; z: number; rotY: number }) => void;
 }) {
   const body = useRef<Group>(null!);
   const controls = useRef<OrbitControlsImpl>(null!);
@@ -169,6 +170,7 @@ export function Player({ boxes, grid, spawn, positions, walkRef }: {
     g.position.set(x, 0, z);
     g.rotation.y = Math.atan2(v.x, v.z); // the avatar's front is +Z
     controls.current.target.set(x, 1.2, z);
+    onMove?.({ x, z, rotY: g.rotation.y });
   });
 
   return (

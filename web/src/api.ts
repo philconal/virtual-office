@@ -121,7 +121,7 @@ export const eventsUrl = (loc: { protocol: string; host: string }, token: string
     (workspace ? `&workspace=${encodeURIComponent(workspace)}` : "");
 };
 
-export function connectEvents(token: string, onEvent: (e: OfficeEvent) => void, onOpen: (open: boolean) => void): () => void {
+export function connectEvents(token: string, onEvent: (e: OfficeEvent) => void, onOpen: (open: boolean) => void) {
   let ws: WebSocket, timer: ReturnType<typeof setTimeout>, closed = false;
   const retry = () => { if (!closed) timer = setTimeout(open, 2000); };
   const open = () => {
@@ -138,11 +138,12 @@ export function connectEvents(token: string, onEvent: (e: OfficeEvent) => void, 
     };
   };
   open();
-  return () => {
+  const dispose = () => {
     closed = true;
     clearTimeout(timer);
     ws.close();
   };
+  return Object.assign(dispose, { send: (m: object) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); } });
 }
 
 export type TaskView = {
