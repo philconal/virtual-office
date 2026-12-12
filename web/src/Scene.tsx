@@ -2,9 +2,10 @@
 import { Environment, Html, OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import { Group, Object3D, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
+import { avatarUrl, tintShirt } from "./avatar";
 import { move, type Box } from "./collision";
 import { ZONE_LABEL } from "./minimap";
 import { findPath, nearestFree, type Grid } from "./navgrid";
@@ -80,17 +81,15 @@ export function Office({ layout, room }: { layout: Layout; room: Box }) {
   );
 }
 
-/** A skinned clone of CH_Agent playing one clip at a time (plain clone() breaks the bones). */
-function useAvatar(clipFor: () => string, robot = false) {
-  const { scene, animations } = useGLTF(url("CH_Agent"));
+/** A skinned clone of CH_Agent or CH_Robot playing one clip at a time (plain clone() breaks the bones). */
+function useAvatar(clipFor: () => string, look: { avatar: "human" | "robot"; avatarColor?: string } = { avatar: "human" }) {
+  const { scene, animations } = useGLTF(avatarUrl(look));
+  const { avatarColor } = look;
   const avatar = useMemo(() => {
     const a = SkeletonUtils.clone(scene);
-    if (robot) {
-      const chrome = new MeshStandardMaterial({ color: "#c9cdd3", metalness: 1, roughness: 0.25 });
-      a.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = chrome; });
-    }
+    if (avatarColor) tintShirt(a, avatarColor);
     return a;
-  }, [scene, robot]);
+  }, [scene, avatarColor]);
   const { actions } = useAnimations(animations, avatar);
   const playing = useRef({ clip: "", root: avatar });
   useFrame(() => {
@@ -195,7 +194,7 @@ export function AgentAvatar({ agent, seat, stand, grid, selected, onSelect, posi
   const route = useRef<{ to: Pt; pts: Pt[] }>({ to: [spot.position[0], spot.position[2]], pts: [] });
   const avatar = useAvatar(
     () => (walking.current ? "Walk" : !arrived.current || !seat || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
-    agent.avatar === "robot",
+    agent,
   );
   const start = useRef(spot.position); // first frame: appear seated, no walk
 
@@ -240,3 +239,4 @@ export function AgentAvatar({ agent, seat, stand, grid, selected, onSelect, posi
 }
 
 useGLTF.preload(url("CH_Agent"));
+useGLTF.preload(url("CH_Robot"));

@@ -24,6 +24,7 @@ CATEGORIES = {"people": "Nhân vật (avatar agent)", "architecture": "Kiến tr
               "back_wall": "Tường sau", "meeting": "Phòng họp", "plants": "Cây & trang trí"}
 NAMES = {  # id (Poly Haven: without the variant suffix) -> (category, Vietnamese name)
     "CH_Agent": ("people", "Nhân viên văn phòng: avatar cho AI agent"),
+    "CH_Robot": ("people", "Robot trắng: avatar cho AI agent, cùng bộ xương và clip với nhân viên"),
     "SM_OfficeShell": ("architecture", "Vỏ văn phòng: sàn, tường, trần, vách kính, phòng họp"),
     "SM_Bench": ("workspace", "Bàn bench gỗ sồi 2 chỗ 3.4 m"),
     "SM_Pedestal": ("workspace", "Hộc tủ di động 2 ngăn"),
@@ -49,7 +50,8 @@ NAMES = {  # id (Poly Haven: without the variant suffix) -> (category, Vietnames
     "potted_plant_04": ("plants", "Chậu sen đá để bàn"),
     "ceramic_vase_02": ("plants", "Bình gốm"),
 }
-SOURCES = {"CH_Agent": "Quaternius Universal Base Characters, dressed + animated by blender/build_office.py"}
+SOURCES = {"CH_Agent": "Quaternius Universal Base Characters, dressed + animated by blender/build_office.py",
+           "CH_Robot": "blender/build_office.py, on CH_Agent's skeleton and clips"}
 LICENSES = {"CH_Agent": "CC0 1.0 (quaternius.com)"}
 SEATING = {"SM_TaskChair", "SM_MeetingChair", "SM_LoungeChair", "SM_Sofa"}  # their front is +Y, the rest -Y
 

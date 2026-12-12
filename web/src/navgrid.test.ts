@@ -58,12 +58,8 @@ describe("navgrid on the real office", () => {
     expect(findPath(grid, a, b, [a, b])!.length).toBeLessThan(findPathRaw(grid, a, b, [a, b])!.length);
   });
 
-  it("every seat can be reached from the reception except the two boxed in by chairs and the wall pillar", () => {
-    const boxedIn = ["meeting_room-4", "meeting_room-6"];
-    for (const s of layout.seats) {
-      const path = findPath(grid, [3, 0], seat(s.id), [seat(s.id)]);
-      expect(path === null, s.id).toBe(boxedIn.includes(s.id));
-    }
+  it("every seat can be reached from the reception", () => {
+    for (const s of layout.seats) expect(findPath(grid, [3, 0], seat(s.id), [seat(s.id)]), s.id).not.toBeNull();
   });
 
   it("is fast enough to run on demand", () => {
