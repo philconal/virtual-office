@@ -2,10 +2,11 @@ import { Canvas } from "@react-three/fiber";
 import { type Dispatch, Suspense, type FormEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   connectEvents, createConnection, createWorkspace, getAgents, getConnections, getEvents, getJSON, getMe, getPendingApprovals,
-  inviteToken, login, logout, setWorkspace, TOKEN_KEY, WORKSPACE_KEY, type Connection, type Me,
+  getUsage, inviteToken, login, logout, setBudget, setWorkspace, TOKEN_KEY, WORKSPACE_KEY, type Connection, type Me,
 } from "./api";
 import { Invite } from "./Invite";
 import { Members } from "./Members";
+import { affectsUsage, budgetBar, type UsageReport } from "./usage";
 import { boxesFromLayout, type Box } from "./collision";
 import { buildGrid, type Grid } from "./navgrid";
 import { AgentPanel } from "./AgentPanel";
@@ -161,6 +162,8 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
   const [view, setView] = useState<"office" | "builder" | "members">("office");
   const [editing, setEditing] = useState<string | null>(null);
   const [feed, setFeed] = useState<OfficeEvent[]>([]);
+  const [usage, setUsage] = useState<UsageReport | null>(null);
+  const loadUsage = () => getUsage().then(setUsage, () => {});
   const positions = useRef<Positions>({});
   const walkRef = useRef<WalkTo | null>(null);
   const openBuilder = (slug: string | null) => { setEditing(slug); setView("builder"); };
@@ -176,6 +179,7 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
           presence.current.notify?.();
         }
         if (e.type === "USER_PRESENCE" || e.type === "USER_LEFT") return;
+        if (affectsUsage(e.type)) loadUsage();
         dispatch({ kind: "event", e });
         setFeed((f) => mergeFeed(f, [e]));
       },
@@ -183,6 +187,7 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
         setOnline(open);
         const me = positions.current.player;
         if (open && me) sendRef.current({ type: "PRESENCE", x: me[0], z: me[1], rotY: rotY.current });
+        if (open) loadUsage();
         if (open) getEvents(50).then((events) => setFeed((f) => mergeFeed(f, events)), () => {});
         if (open) getAgents().then((agents) => { dispatch({ kind: "agents", agents }); loadApprovals(dispatch); }, () => {});
       },
@@ -248,9 +253,16 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
         ))}
         {owner && <button className="send" onClick={() => openBuilder(null)}>+ Agent mới</button>}
         {owner && <button className="send" onClick={() => setView("members")}>Thành viên</button>}
+        {usage && <Costs usage={usage} workspaceId={me.workspace.id} owner={owner} onSaved={loadUsage} />}
         {owner && <Connections />}
         <div className="muted hint">WASD: đi · chuột: xoay · cuộn: zoom · click agent: giao việc</div>
       </div>
+
+      {usage && budgetBar(usage).exceeded && (
+        <div className="hud banner" role="alert">
+          Đã vượt hạn mức chi phí tháng này ({usage.totalUsd.toFixed(2)} / {usage.budgetUsd.toFixed(2)} USD). Task dùng model Anthropic sẽ chờ tới khi tăng hạn mức.
+        </div>
+      )}
 
       <Timeline feed={feed} names={Object.fromEntries(agents.map((a) => [a.id, a.name]))} onSelect={setSelected} />
       {kit && <Minimap layout={kit.layout} bounds={kit.room} positions={positions} selected={selected} shifted={!!current}
@@ -262,8 +274,42 @@ function OfficeScene({ token, me }: { token: string; me: Me }) {
   );
 }
 
+function Costs({ usage, workspaceId, owner, onSaved }: { usage: UsageReport; workspaceId: string; owner: boolean; onSaved: () => void }) {
+  const [budget, setBudgetText] = useState(String(usage.budgetUsd));
+  const [error, setError] = useState("");
+  const { percent, exceeded } = budgetBar(usage);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await setBudget(workspaceId, Number(budget));
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <form className="connections" onSubmit={submit}>
+      <div className="section">Chi phí</div>
+      <div>{usage.totalUsd.toFixed(2)} / {usage.budgetUsd.toFixed(2)} USD tháng này</div>
+      <progress className={exceeded ? "over" : ""} max={100} value={percent} aria-label="Chi phí so với hạn mức" />
+      {owner && (
+        <>
+          <input type="number" min={0} step={0.01} aria-label="Hạn mức USD mỗi tháng" value={budget}
+            onChange={(e) => setBudgetText(e.target.value)} required />
+          {error && <div className="error">{error}</div>}
+          <button className="send">Lưu hạn mức</button>
+        </>
+      )}
+    </form>
+  );
+}
+
 function Connections() {
   const [list, setList] = useState<Connection[]>([]);
+  const [kind, setKind] = useState<"github" | "anthropic">("github");
   const [name, setName] = useState("");
   const [pat, setPat] = useState("");
   const [error, setError] = useState("");
@@ -276,7 +322,7 @@ function Connections() {
     setSending(true);
     setError("");
     try {
-      await createConnection({ name: name.trim(), token: pat.trim() });
+      await createConnection({ kind, name: name.trim(), token: pat.trim() });
       setName("");
       setPat("");
       reload();
@@ -292,13 +338,18 @@ function Connections() {
       <div className="section">Kết nối</div>
       {list.length === 0 && <div className="muted">Chưa có kết nối nào.</div>}
       {list.map((c) => (
-        <div key={c.id}>{c.name} <span className="muted">· {c.meta.login} · {c.toolCount} tool</span></div>
+        <div key={c.id}>{c.name} <span className="muted">· {c.kind === "anthropic" ? "Anthropic" : `${c.meta.login} · ${c.toolCount} tool`}</span></div>
       ))}
+      <select aria-label="Loại kết nối" value={kind} onChange={(e) => setKind(e.target.value as "github" | "anthropic")}>
+        <option value="github">GitHub</option>
+        <option value="anthropic">Anthropic</option>
+      </select>
       <input placeholder="Tên kết nối" aria-label="Tên kết nối" value={name} onChange={(e) => setName(e.target.value)} required />
-      <input type="password" placeholder="GitHub token (PAT)" aria-label="Mã truy cập GitHub (PAT)" autoComplete="off" value={pat}
+      <input type="password" placeholder={kind === "github" ? "GitHub token (PAT)" : "API key Anthropic"}
+        aria-label={kind === "github" ? "Mã truy cập GitHub (PAT)" : "API key Anthropic"} autoComplete="off" value={pat}
         onChange={(e) => setPat(e.target.value)} required />
       {error && <div className="error">{error}</div>}
-      <button className="send" disabled={sending}>Thêm kết nối GitHub</button>
+      <button className="send" disabled={sending}>{kind === "github" ? "Thêm kết nối GitHub" : "Thêm API key Anthropic"}</button>
     </form>
   );
 }

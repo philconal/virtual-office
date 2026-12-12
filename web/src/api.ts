@@ -1,4 +1,5 @@
 import type { Agent, Approval, OfficeEvent } from "./officeState";
+import type { UsageReport } from "./usage";
 
 export const TOKEN_KEY = "vo.token";
 export const WORKSPACE_KEY = "vo.workspace";
@@ -104,7 +105,7 @@ export type Connection = { id: string; kind: string; name: string; meta: { login
 
 export const getConnections = () => getJSON<Connection[]>("/api/connections");
 
-export async function createConnection(c: { name: string; token: string }): Promise<Connection> {
+export async function createConnection(c: { name: string; token: string; kind?: "github" | "anthropic" }): Promise<Connection> {
   const r = await request("/api/connections", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -214,3 +215,7 @@ export async function acceptInvite(token: string, peek: InvitePeek, input: { dis
   localStorage.setItem(TOKEN_KEY, jwt);
   setWorkspace(workspaceId);
 }
+
+export const getUsage = () => getJSON<UsageReport>("/api/usage");
+export const setBudget = (workspaceId: string, monthlyBudgetUsd: number) =>
+  call<{ monthlyBudgetUsd: number }>(`/api/workspaces/${workspaceId}`, "PATCH", { monthlyBudgetUsd }, "Lưu hạn mức thất bại");

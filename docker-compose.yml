@@ -54,6 +54,7 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       GITHUB_MCP_URL: ${GITHUB_MCP_URL:-https://api.githubcopilot.com/mcp/}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ALLOW_ENV_ANTHROPIC_KEY: ${ALLOW_ENV_ANTHROPIC_KEY:-false}
       WORKSPACE_ROOT: /workspace
     extra_hosts:
       - "host.docker.internal:host-gateway"
