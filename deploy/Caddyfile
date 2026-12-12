@@ -24,9 +24,11 @@
 		reverse_proxy backend:8080
 	}
 
+	handle_path /kit/* {
+		reverse_proxy kit:80
+	}
+
 	handle {
-		root * /srv
-		try_files {path} /index.html
-		file_server
+		reverse_proxy web:80
 	}
 }

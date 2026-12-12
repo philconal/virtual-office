@@ -2,9 +2,9 @@ x-restart: &restart
   restart: unless-stopped
 
 services:
-  caddy:
+  edge:
     <<: *restart
-    image: ghcr.io/philconal/virtual-office-web:${TAG:?set TAG}
+    image: caddy:2
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
     ports:
@@ -12,14 +12,40 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       - backend
+      - web
+      - kit
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-web:${WEB_TAG:?set WEB_TAG}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kit:
+    <<: *restart
+    image: ghcr.io/philconal/virtual-office-kit:${KIT_TAG:?set KIT_TAG}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/layout.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   backend:
     <<: *restart
-    image: ghcr.io/philconal/virtual-office-backend:${TAG:?set TAG}
+    image: ghcr.io/philconal/virtual-office-backend:${BACKEND_TAG:?set BACKEND_TAG}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/virtual_office
       DB_USER: postgres
@@ -41,7 +67,7 @@ services:
 
   worker:
     <<: *restart
-    image: ghcr.io/philconal/virtual-office-worker:${TAG:?set TAG}
+    image: ghcr.io/philconal/virtual-office-worker:${WORKER_TAG:?set WORKER_TAG}
     environment:
       BACKEND_URL: http://backend:8080
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
@@ -56,6 +82,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      # tiến trình python của worker còn sống (image slim không có pgrep; [.] để grep không tự khớp chính nó)
+      test: ["CMD-SHELL", "grep -qs 'agent_runtime[.]worker' /proc/[0-9]*/cmdline"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   postgres:
     <<: *restart

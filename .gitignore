@@ -7,5 +7,7 @@ agent-runtime/data/
 .env
 __pycache__/
 deploy/.env
-deploy/.tag
+deploy/tags.env*
+deploy/.lock
+deploy/Caddyfile.deployed
 deploy/backups/

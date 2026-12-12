@@ -1,0 +1,35 @@
+name: deploy
+
+# Gọi từ backend/worker/web/kit/edge.yml sau khi image của commit đã lên GHCR: VPS kéo main mới nhất (compose, Caddyfile,
+# deploy.sh) rồi chạy deploy.sh cho đúng một service; script tự rollback service đó khi không healthy.
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    # nhóm theo service, không chung một nhóm: GitHub chỉ giữ một run chờ mỗi nhóm và huỷ run chờ cũ hơn, nên deploy web
+    # và kit cùng lúc sẽ mất một cái. Hai service khác nhau xếp hàng bằng flock trên VPS; run cũ chạy sau run mới thì
+    # deploy.sh bỏ qua (sha cũ hơn tag đang chạy).
+    concurrency: production-${{ inputs.service }}
+    steps:
+      - name: Deploy qua SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          DIR: ${{ vars.DEPLOY_PATH }}
+          SERVICE: ${{ inputs.service }}
+          SHA: ${{ github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts # ghim host key, không dùng StrictHostKeyChecking=no
+          # shellcheck disable=SC2029 # cố ý: DIR, SERVICE và SHA mở rộng ở runner rồi mới gửi sang VPS
+          # khoá deploy/.lock bao cả git checkout; deploy.sh thấy DEPLOY_LOCKED=1 thì không khoá lại (flock cùng file sẽ tự chặn)
+          ssh "$TARGET" "cd '$DIR' && flock deploy/.lock env DEPLOY_LOCKED=1 sh -c 'git fetch -q origin main && git checkout -q --detach FETCH_HEAD && deploy/deploy.sh $SERVICE $SHA'"

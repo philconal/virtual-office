@@ -1,7 +1,7 @@
 import { Canvas } from "@react-three/fiber";
 import { type Dispatch, Suspense, type FormEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  connectEvents, createConnection, createWorkspace, getAgents, getConnections, getEvents, getJSON, getMe, getPendingApprovals,
+  connectEvents, createConnection, createWorkspace, getAgents, getConnections, getEvents, getMe, getPendingApprovals,
   getUsage, inviteToken, login, logout, setBudget, setWorkspace, TOKEN_KEY, WORKSPACE_KEY, type Connection, type Me,
 } from "./api";
 import { Invite } from "./Invite";
@@ -15,7 +15,7 @@ import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval
 import { boundsOf } from "./minimap";
 import { Minimap } from "./MinimapView";
 import { AgentAvatar, KitBoundary, KitItems, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
-import type { KitItem } from "./assets";
+import { KIT, type KitItem } from "./assets";
 import { OtherUsers } from "./OtherUsers";
 import { reducePresence, throttle10Hz, type PresenceFeed, type Pose } from "./presence";
 import { Timeline } from "./TimelineView";
@@ -34,12 +34,19 @@ function office(s: State | null, a: Action): State | null {
 const loadApprovals = (dispatch: Dispatch<Action>) =>
   getPendingApprovals().then((approvals) => dispatch({ kind: "approvals", approvals }), () => {});
 
+// plain fetch, not getJSON: the kit must not receive the session token (a cross-origin VITE_KIT_URL would also need CSP connect-src)
+async function kitJSON<T>(file: string): Promise<T> {
+  const r = await fetch(`${KIT}/${file}`);
+  if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return r.json();
+}
+
 type Kit = { layout: Layout; items: Record<string, KitItem>; boxes: Box[]; grid: Grid; room: Box; spawn: [number, number] };
 
 async function loadKit(): Promise<Kit> {
   const [layout, manifest] = await Promise.all([
-    getJSON<Layout>("/layout.json"),
-    getJSON<{ items: (KitItem & { id: string; size_m: { x: number; y: number; z: number } })[] }>("/manifest.json"),
+    kitJSON<Layout>("layout.json"),
+    kitJSON<{ items: (KitItem & { id: string; size_m: { x: number; y: number; z: number } })[] }>("manifest.json"),
   ]);
   const room = boundsOf(Object.values(layout.zones));
   const r = layout.zones.reception;

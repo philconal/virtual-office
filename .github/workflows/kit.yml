@@ -1,0 +1,55 @@
+name: kit
+
+on:
+  push:
+    paths: [blender/**, .github/workflows/kit.yml]
+  pull_request:
+    paths: [blender/**, .github/workflows/kit.yml]
+
+jobs:
+  # không chạy Blender trên CI: out/kit đã commit sẵn, chỉ kiểm hợp đồng với web rồi đóng gói
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: manifest.json parse được, mọi prop web cần có .glb
+        shell: python
+        run: |
+          import json, pathlib
+          kit = pathlib.Path("blender/out/kit")
+          json.loads((kit / "manifest.json").read_text())
+          layout = json.loads((kit / "layout.json").read_text())
+          props = {i["prop"] for i in layout["instances"]} | {layout["shell"], "CH_Agent", "CH_Robot"}
+          missing = sorted(p for p in props if not (kit / "items" / p / f"{p}.glb").is_file())
+          assert not missing, f"missing .glb: {missing}"
+          print(f"{len(props)} props ok")
+
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: blender
+          push: true
+          tags: |
+            ghcr.io/philconal/virtual-office-kit:${{ github.sha }}
+            ghcr.io/philconal/virtual-office-kit:latest
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      service: kit
+    secrets: inherit

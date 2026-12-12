@@ -1,29 +1,56 @@
 # Runbook
 
 Mọi lệnh chạy trên VPS, trong thư mục `deploy/` của bản clone repo. Compose project mặc định `deploy`.
-Viết tắt: `dc="docker compose -f docker-compose.prod.yml"` và `export TAG=$(cat .tag)` trước khi dùng `dc`.
+Viết tắt: `dc="docker compose -f docker-compose.prod.yml --env-file .env --env-file tags.env"`.
+Tag image đang chạy của từng service nằm ở `tags.env` (`BACKEND_TAG`, `WORKER_TAG`, `WEB_TAG`, `KIT_TAG`), do `deploy.sh` ghi; đừng sửa tay khi đang có deploy chạy.
 
 ## Cài đặt lần đầu
 
 1. Cài Docker, clone repo, mở cổng 80 và 443 (UDP 443 cho HTTP/3).
-2. `cp .env.example .env && chmod 600 .env`, điền mọi giá trị (`openssl rand -hex 32` cho secret). `DOMAIN` phải trỏ A/AAAA về VPS trước khi deploy để Let's Encrypt cấp được chứng chỉ.
+2. `cp .env.example .env && chmod 600 .env`, điền mọi giá trị (`openssl rand -hex 32` cho secret, riêng `MASTER_KEY` dùng `openssl rand -base64 32`). `DOMAIN` phải trỏ A/AAAA về VPS trước khi deploy để Let's Encrypt cấp được chứng chỉ.
 3. Image GHCR riêng tư ở lần push đầu. Chọn một trong hai:
-   - đổi 3 package `virtual-office-{backend,worker,web}` sang Public trong GitHub (Package settings);
+   - đổi 4 package `virtual-office-{backend,worker,web,kit}` sang Public trong GitHub (Package settings);
    - hoặc `docker login ghcr.io -u <user>` với PAT chỉ có `read:packages`.
-4. `./deploy.sh <sha>` (sha của commit đã có image trên GHCR).
+4. `./deploy.sh all <sha>` (sha có đủ image của mọi service trên GHCR, hoặc `latest`). Lệnh này tạo `tags.env`.
+
+### Chuyển từ bản deploy một tag (`.tag`) sang deploy theo service
+
+Làm tay một lần ngay sau khi merge PR tách deploy. Trước lần chạy này, cả 5 job CD đều lỗi (`tags.env missing`, compose mới
+cần `edge` và `kit`).
+
+1. Chờ mọi workflow của commit merge xanh: commit đó đổi mọi thư mục nên có đủ 4 image cùng sha.
+2. Trên VPS: `git fetch && git checkout <sha merge> && deploy/deploy.sh all <sha merge>`. Lệnh tạo `tags.env`, đổi service
+   `caddy` cũ thành `edge` + `web` + `kit` (volume `caddy_data` giữ nguyên chứng chỉ), rồi xoá `.tag`.
+3. Lỗi ở bước 2 thì chưa có `tags.env` cũ để quay về: khôi phục bằng bản cũ,
+   `git checkout <sha cũ trong .tag> && deploy/deploy.sh <sha cũ>` (script cũ nhận một tham số).
 
 ## Deploy và rollback
 
-- Deploy: `./deploy.sh <sha>`. Script kéo image thiếu, `up -d`, chờ healthcheck backend tối đa 120 s. Thành công thì ghi sha vào `.tag`.
-- Rollback tự động: health không xanh thì script `up -d` lại sha cũ trong `.tag` và thoát mã 1. Lần deploy đầu tiên (chưa có `.tag`) chỉ báo lỗi.
-- Rollback tay: `./deploy.sh <sha cũ>`.
+- Deploy một service: `./deploy.sh <backend|worker|web|kit> <tag>`. Script sửa đúng dòng của service đó trong `tags.env`,
+  `up -d --no-deps <service>` (service khác không restart), chờ healthcheck của chính nó tối đa 120 s.
+- Rollback tự động: health không xanh thì script ghi lại tag cũ, dựng lại service đó và thoát mã 1.
+- `edge` (Caddy biên: TLS, header bảo mật, chặn `/internal/*`, định tuyến `/kit/*` tới `kit`, `/api`, `/ws` tới `backend`, còn lại tới `web`) chạy image `caddy:2` với
+  `Caddyfile` mount từ `deploy/`, không có tag. Sau khi đổi `Caddyfile`: `./deploy.sh edge <sha>` kiểm cú pháp rồi mới tạo lại
+  container, và chỉ tạo lại khi `Caddyfile` thật sự khác bản container đang chạy (tạo lại làm rớt mọi WebSocket). Sau khi tạo
+  lại, script gọi `https://<DOMAIN>/actuator/health` qua edge; không 2xx trong 120 s thì dựng lại bằng `Caddyfile` cũ và thoát
+  mã 1 (file trên đĩa vẫn là bản mới đã commit: sửa rồi deploy lại). Chứng chỉ ở volume `caddy_data` giữ nguyên. Deploy `web`
+  không động tới `edge`.
+- Deploy tất cả: `./deploy.sh all <sha>` ghi cùng một tag cho mọi service, chờ health của tất cả; lỗi thì trả lại `tags.env` cũ.
+- Script bỏ qua (thoát 0) khi tag mới là commit cũ hơn tag đang chạy, để "Re-run jobs" một run CD cũ không âm thầm lùi
+  phiên bản. Rollback có chủ đích: `FORCE=1 ./deploy.sh <service> <tag cũ>` (xem tag đang chạy: `cat tags.env`).
+- Tag chỉ nhận `[A-Za-z0-9_.-]`. Tag `latest` luôn được kéo lại từ GHCR.
+- Mọi lần chạy `deploy.sh` (tay hay CD) xếp hàng bằng `flock` trên `deploy/.lock`.
+- Thứ tự khi đổi API nội bộ: deploy backend trước worker.
 - Migration Flyway chạy khi backend khởi động, nên mọi migration phải tương thích ngược một phiên bản (chỉ thêm cột/bảng, đổi tên qua 2 lần deploy), nếu không rollback sẽ hỏng.
 - Xem trạng thái và log: `dc ps`, `dc logs -f --tail=100 backend`.
 
 ## Deploy tự động (CD)
 
-Push lên `main` → CI xanh → image lên GHCR → job `deploy` SSH vào VPS, `git checkout <sha>` rồi `deploy/deploy.sh <sha>`.
-Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
+Mỗi phần có workflow riêng, chỉ chạy khi thư mục của nó đổi: `backend.yml` (`backend/`), `worker.yml` (`agent-runtime/`),
+`web.yml` (`web/`), `kit.yml` (`blender/`), `edge.yml` (`deploy/`). Push lên `main` → test xanh → image của service đó lên GHCR
+→ job `deploy` (workflow dùng chung `deploy.yml`) SSH vào VPS, kéo `main` mới nhất rồi `deploy/deploy.sh <service> <sha>`.
+`edge.yml` không có image: nó kiểm `Caddyfile`/compose/script rồi `deploy.sh edge`.
+Các lần deploy xếp hàng bằng `flock deploy/.lock` trên VPS. Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 
 1. Trên VPS, tạo user deploy thuộc nhóm `docker` và có quyền ghi bản clone. Sinh khoá riêng cho CI:
    `ssh-keygen -t ed25519 -N '' -f vo-deploy`. Thêm `vo-deploy.pub` vào `~/.ssh/authorized_keys` của user đó,
@@ -34,10 +61,12 @@ Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
      (đối chiếu fingerprint với `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` chạy trên VPS).
    - Variables (cấp repo, không phải cấp environment, vì điều kiện `if` của job đọc trước khi vào environment):
      `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (đường dẫn bản clone, vd `/opt/virtual-office`).
-4. Bật bảo vệ nhánh `main` (bắt buộc CI xanh) để chỉ code đã qua test mới tới được job này.
+4. Bật bảo vệ nhánh `main` để chỉ code đã qua test mới tới được job này (xem README: check theo đường dẫn không đặt làm bắt buộc được).
 
-- Bản clone trên VPS nằm ở trạng thái detached HEAD đúng sha đang chạy. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
-- Rollback tay khi đã có CD: `git checkout <sha cũ> && deploy/deploy.sh <sha cũ>` (checkout để compose/Caddyfile khớp image cũ).
+- Bản clone trên VPS nằm ở trạng thái detached HEAD ở `main` của lần deploy gần nhất. Đừng sửa file đã commit trên VPS: lần `git checkout` sau sẽ báo lỗi và dừng deploy.
+- Đổi compose của một service (env, volume) chỉ có hiệu lực ở lần deploy kế tiếp của service đó; `postgres`, `backup` không có
+  workflow riêng: sau khi `edge.yml` chạy xong thì `dc up -d postgres backup`.
+- Rollback tay khi đã có CD: `FORCE=1 deploy/deploy.sh <service> <sha cũ>` (tag cũ xem ở `tags.env` hoặc lịch sử run của workflow).
 - Chạy lại một lần deploy: tab Actions → run tương ứng → "Re-run jobs".
 
 ## Giám sát
@@ -58,7 +87,7 @@ Chưa đặt `DEPLOY_HOST` thì job bị bỏ qua. Bật một lần:
 ## Xoay vòng secret
 
 1. Sửa `.env` (giữ quyền 600).
-2. Áp dụng: `./deploy.sh $(cat .tag)` (tạo lại container với env mới).
+2. Áp dụng: `dc up -d` (chỉ tạo lại container có env đổi, giữ nguyên tag).
 - `JWT_SECRET`: mọi phiên đăng nhập bị đăng xuất.
 - `INTERNAL_TOKEN`: đổi chung cho backend và worker, cùng một lần deploy.
 - `POSTGRES_PASSWORD`: trước tiên `dc exec postgres psql -U postgres -c "ALTER USER postgres PASSWORD '<mới>'"`, sau đó sửa `.env` và deploy.
@@ -83,6 +112,6 @@ Task dùng model anthropic nằm ở `queued` và web hiện banner. Owner nâng
 
 ## Let's Encrypt lỗi
 
-- `dc logs caddy | grep -i -E "acme|tls|error"`.
-- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart caddy`).
+- `dc logs edge | grep -i -E "acme|tls|error"`.
+- Nguyên nhân thường gặp: DNS của `DOMAIN` chưa trỏ về VPS, cổng 80/443 bị firewall chặn, vượt giới hạn Let's Encrypt (chờ rồi `dc restart edge`).
 - Chứng chỉ nằm trong volume `caddy_data`; không xoá volume này khi deploy.

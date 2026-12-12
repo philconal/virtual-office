@@ -6,13 +6,13 @@ const renderer = (...exts: string[]) => ({ extensions: { has: (e: string) => ext
 
 describe("assets", () => {
   it("prefers ktx2 glb when supported", () => {
-    expect(assetUrl(item, true)).toBe("/items/SM_Bench/SM_Bench.ktx2.glb");
+    expect(assetUrl(item, true)).toBe("/kit/items/SM_Bench/SM_Bench.ktx2.glb");
     expect(detectKtx2(renderer("WEBGL_compressed_texture_astc"))).toBe(true);
   });
 
   it("falls back to original glb when transcoder unsupported", () => {
-    expect(assetUrl(item, false)).toBe("/items/SM_Bench/SM_Bench.glb");
-    expect(assetUrl({ glb: item.glb }, true)).toBe("/items/SM_Bench/SM_Bench.glb");
+    expect(assetUrl(item, false)).toBe("/kit/items/SM_Bench/SM_Bench.glb");
+    expect(assetUrl({ glb: item.glb }, true)).toBe("/kit/items/SM_Bench/SM_Bench.glb");
     expect(detectKtx2(renderer())).toBe(false);
   });
 
