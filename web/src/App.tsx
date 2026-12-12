@@ -5,6 +5,7 @@ import {
   TOKEN_KEY, type Connection,
 } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
+import { buildGrid, type Grid } from "./navgrid";
 import { AgentPanel } from "./AgentPanel";
 import { Builder } from "./Builder";
 import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
@@ -27,7 +28,7 @@ function office(s: State | null, a: Action): State | null {
 const loadApprovals = (dispatch: Dispatch<Action>) =>
   getPendingApprovals().then((approvals) => dispatch({ kind: "approvals", approvals }), () => {});
 
-type Kit = { layout: Layout; boxes: Box[]; room: Box; spawn: [number, number] };
+type Kit = { layout: Layout; boxes: Box[]; grid: Grid; room: Box; spawn: [number, number] };
 
 async function loadKit(): Promise<Kit> {
   const [layout, manifest] = await Promise.all([
@@ -36,7 +37,9 @@ async function loadKit(): Promise<Kit> {
   ]);
   const room = boundsOf(Object.values(layout.zones));
   const r = layout.zones.reception;
-  return { layout, boxes: boxesFromLayout(layout, manifest.items), room, spawn: [(r.x[0] + r.x[1]) / 2, (r.z[0] + r.z[1]) / 2] };
+  return {
+    layout, boxes: boxesFromLayout(layout, manifest.items), grid: buildGrid(layout, Object.fromEntries(manifest.items.map((i) => [i.id, i]))),
+    room, spawn: [(r.x[0] + r.x[1]) / 2, (r.z[0] + r.z[1]) / 2] };
 }
 
 export function App() {
@@ -129,9 +132,9 @@ function OfficeView({ token }: { token: string }) {
           {kit && (
             <>
               <Office layout={kit.layout} room={kit.room} />
-              <Player boxes={kit.boxes} spawn={kit.spawn} positions={positions} walkRef={walkRef} />
+              <Player boxes={kit.boxes} grid={kit.grid} spawn={kit.spawn} positions={positions} walkRef={walkRef} />
               {agents.map((a) => (
-                <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn}
+                <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn} grid={kit.grid}
                   selected={a.id === selected} onSelect={setSelected} positions={positions} />
               ))}
             </>

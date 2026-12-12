@@ -79,6 +79,7 @@ After logging in you see three agents:
 
 Walk with WASD, orbit with the mouse, scroll to zoom; click an agent (or pick it in the list) and give it a task.
 It walks to its desk while it works, back to the lounge when done; its messages and tool calls show in the panel.
+Agents find their way around walls and furniture (A* on a 0.25 m grid, 1.2 m/s, `Walk` clip when the avatar has one, otherwise they slide). There is no dynamic avoidance: two agents heading for the same narrow spot walk through each other. A seat that is boxed in (changed layout) is not an error: the agent stops at the nearest free spot and logs a console warning.
 
 Tasks queue in Postgres. The worker (`agent-runtime/`, Python + LangGraph) claims them and builds each agent from
 its row in the `agents` table (model, prompt, tools); the Assistant's sub-tasks go through the same queue.

@@ -7,6 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
 import { move, type Box } from "./collision";
 import { ZONE_LABEL } from "./minimap";
+import { findPath, nearestFree, type Grid } from "./navgrid";
 import { STATUS_LABEL, type AgentView, type Seat } from "./officeState";
 
 export type Layout = {
@@ -23,6 +24,8 @@ export type WalkTo = (p: [number, number]) => void;
 const url = (id: string) => `/items/${id}/${id}.glb`;
 const SPEED = 2.2; // m/s
 const RADIUS = 0.25;
+const WALK_SPEED = 1.2;
+type Pt = [number, number];
 const UP = new Vector3(0, 1, 0);
 
 function Prop({ id, position, rotationY }: { id: string; position: number[]; rotationY: number }) {
@@ -91,7 +94,7 @@ function useAvatar(clipFor: () => string, robot = false) {
   const { actions } = useAnimations(animations, avatar);
   const playing = useRef({ clip: "", root: avatar });
   useFrame(() => {
-    const clip = clipFor(), was = playing.current;
+    const wanted = clipFor(), clip = actions[wanted] ? wanted : "Idle", was = playing.current;
     // a new clone (hot reload, robot toggle) needs its clip started again, or it stands in a T-pose
     if ((clip === was.clip && was.root === avatar) || !actions[clip]) return;
     if (was.root === avatar) actions[was.clip]?.fadeOut(0.3);
@@ -117,19 +120,22 @@ function useKeys() {
 }
 
 /** Third-person player: WASD relative to the camera, mouse orbits, wheel zooms (walls in the way are cut away). */
-export function Player({ boxes, spawn, positions, walkRef }: {
-  boxes: Box[]; spawn: [number, number]; positions: MutableRefObject<Positions>; walkRef: MutableRefObject<WalkTo | null>;
+export function Player({ boxes, grid, spawn, positions, walkRef }: {
+  boxes: Box[]; grid: Grid; spawn: [number, number]; positions: MutableRefObject<Positions>; walkRef: MutableRefObject<WalkTo | null>;
 }) {
   const body = useRef<Group>(null!);
   const controls = useRef<OrbitControlsImpl>(null!);
   const keys = useKeys();
   const { camera } = useThree();
   const moving = useRef(false);
-  const goal = useRef<[number, number] | null>(null);
+  const goal = useRef<Pt[]>([]);
   useEffect(() => {
-    walkRef.current = (p) => { goal.current = p; };
+    walkRef.current = (p) => {
+      const from: Pt = [body.current.position.x, body.current.position.z];
+      goal.current = findPath(grid, from, p, [from])?.slice(1) ?? [p];
+    };
     return () => { walkRef.current = null; };
-  }, [walkRef]);
+  }, [walkRef, grid]);
   const avatar = useAvatar(() => "Idle"); // shortcut: no walk clip in the kit yet, so the player glides
   const fwd = useMemo(() => new Vector3(), []), right = useMemo(() => new Vector3(), []), v = useMemo(() => new Vector3(), []);
 
@@ -148,17 +154,17 @@ export function Player({ boxes, spawn, positions, walkRef }: {
     if (k.has("KeyD") || k.has("ArrowRight")) v.add(right);
     if (k.has("KeyA") || k.has("ArrowLeft")) v.sub(right);
     positions.current.player = [g.position.x, g.position.z];
-    if (v.lengthSq() > 0) goal.current = null;
-    else if (goal.current) {
-      const dx = goal.current[0] - g.position.x, dz = goal.current[1] - g.position.z;
-      if (Math.hypot(dx, dz) < 0.15) goal.current = null;
+    if (v.lengthSq() > 0) goal.current = [];
+    else if (goal.current.length) {
+      const dx = goal.current[0][0] - g.position.x, dz = goal.current[0][1] - g.position.z;
+      if (Math.hypot(dx, dz) < 0.15) goal.current.shift();
       else v.set(dx, 0, dz);
     }
     moving.current = v.lengthSq() > 0;
     if (!moving.current) return;
     v.normalize().multiplyScalar(SPEED * Math.min(dt, 0.1));
     const [x, z] = move([g.position.x, g.position.z], [v.x, v.z], RADIUS, boxes);
-    if (goal.current && Math.hypot(x - g.position.x, z - g.position.z) < 1e-4) goal.current = null;
+    if (goal.current.length && Math.hypot(x - g.position.x, z - g.position.z) < 1e-4) goal.current = [];
     camera.position.x += x - g.position.x;
     camera.position.z += z - g.position.z;
     g.position.set(x, 0, z);
@@ -178,16 +184,17 @@ export function Player({ boxes, spawn, positions, walkRef }: {
   );
 }
 
-/** An agent: walks (glides) to its desk when working (stands there while waiting for approval) and to the lounge when idle; click to select. */
-export function AgentAvatar({ agent, seat, stand, selected, onSelect, positions }: {
-  agent: AgentView; seat: Seat | undefined; stand: [number, number]; selected: boolean; onSelect: (id: string) => void;
+/** An agent: walks a path around the furniture to its desk when working (stands there while waiting for approval) and to the lounge when idle; click to select. */
+export function AgentAvatar({ agent, seat, stand, grid, selected, onSelect, positions }: {
+  agent: AgentView; seat: Seat | undefined; stand: Pt; grid: Grid; selected: boolean; onSelect: (id: string) => void;
   positions: MutableRefObject<Positions>;
 }) {
   const g = useRef<Group>(null!);
   const spot = seat ?? { position: [stand[0], 0, stand[1]], rotationY: 0 };
-  const arrived = useRef(false);
+  const arrived = useRef(false), walking = useRef(false);
+  const route = useRef<{ to: Pt; pts: Pt[] }>({ to: [spot.position[0], spot.position[2]], pts: [] });
   const avatar = useAvatar(
-    () => (!arrived.current || !seat || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
+    () => (walking.current ? "Walk" : !arrived.current || !seat || agent.status === "waiting" ? "Idle" : agent.status === "working" ? "Sit_Typing" : "Sit_Idle"),
     agent.avatar === "robot",
   );
   const start = useRef(spot.position); // first frame: appear seated, no walk
@@ -195,19 +202,29 @@ export function AgentAvatar({ agent, seat, stand, selected, onSelect, positions 
   useEffect(() => () => { delete positions.current[agent.id]; }, [positions, agent.id]);
 
   useFrame((_, dt) => {
-    const p = g.current.position, [tx, , tz] = spot.position;
+    const p = g.current.position, [tx, , tz] = spot.position, r = route.current;
     positions.current[agent.id] = [p.x, p.z];
-    // shortcut: straight-line glide, no path finding around furniture.
-    const d = Math.hypot(tx - p.x, tz - p.z), step = 1.6 * Math.min(dt, 0.1);
-    arrived.current = d < 0.02;
+    if (r.to[0] !== tx || r.to[1] !== tz) {
+      const from: Pt = [p.x, p.z], to: Pt = [tx, tz];
+      let pts = findPath(grid, from, to, [from, to]);
+      if (!pts) {
+        console.warn(`agent ${agent.id}: no path to (${tx.toFixed(2)}, ${tz.toFixed(2)}), standing at the nearest free spot`);
+        pts = findPath(grid, from, nearestFree(grid, to), [from]) ?? [from];
+      }
+      route.current = { to, pts: pts.slice(1) };
+    }
+    const next = route.current.pts[0];
+    walking.current = !!next;
+    if (next) {
+      const d = Math.hypot(next[0] - p.x, next[1] - p.z), step = WALK_SPEED * Math.min(dt, 0.1);
+      g.current.rotation.y = Math.atan2(next[0] - p.x, next[1] - p.z);
+      if (d <= step) { p.x = next[0]; p.z = next[1]; route.current.pts.shift(); }
+      else { p.x += ((next[0] - p.x) * step) / d; p.z += ((next[1] - p.z) * step) / d; }
+    }
+    arrived.current = !route.current.pts.length && Math.hypot(tx - p.x, tz - p.z) < 0.02;
     if (arrived.current) {
       p.set(tx, spot.position[1], tz);
       g.current.rotation.y = spot.rotationY;
-    } else {
-      const k = Math.min(1, step / d);
-      p.x += (tx - p.x) * k;
-      p.z += (tz - p.z) * k;
-      g.current.rotation.y = Math.atan2(tx - p.x, tz - p.z);
     }
   });
 
