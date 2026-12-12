@@ -1,12 +1,13 @@
 // The 3D office: Blender kit props, the walking player and the agent avatars.
 import { Environment, Html, OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { SkeletonUtils } from "three-stdlib";
 import { move, type Box } from "./collision";
-import type { AgentView, Seat } from "./officeState";
+import { ZONE_LABEL } from "./minimap";
+import { STATUS_LABEL, type AgentView, type Seat } from "./officeState";
 
 export type Layout = {
   shell: string;
@@ -15,6 +16,9 @@ export type Layout = {
   seats: Seat[];
   instances: { prop: string; position: number[]; rotationY: number }[];
 };
+
+export type Positions = Record<string, [number, number]>;
+export type WalkTo = (p: [number, number]) => void;
 
 const url = (id: string) => `/items/${id}/${id}.glb`;
 const SPEED = 2.2; // m/s
@@ -60,6 +64,11 @@ export function Office({ layout, room }: { layout: Layout; room: Box }) {
   return (
     <>
       <Shell id={layout.shell} room={room} />
+      {Object.entries(layout.zones).map(([k, z]) => (
+        <Html key={k} position={[(z.x[0] + z.x[1]) / 2, 0.05, (z.z[0] + z.z[1]) / 2]} center distanceFactor={9} className="zone-label">
+          {ZONE_LABEL[k] ?? k}
+        </Html>
+      ))}
       {layout.instances.map((e, i) => <Prop key={i} id={e.prop} position={e.position} rotationY={e.rotationY} />)}
       <Environment preset="apartment" environmentIntensity={0.6} />
       <hemisphereLight args={["#fff6ea", "#8a8580", 0.6]} />
@@ -108,12 +117,19 @@ function useKeys() {
 }
 
 /** Third-person player: WASD relative to the camera, mouse orbits, wheel zooms (walls in the way are cut away). */
-export function Player({ boxes, spawn }: { boxes: Box[]; spawn: [number, number] }) {
+export function Player({ boxes, spawn, positions, walkRef }: {
+  boxes: Box[]; spawn: [number, number]; positions: MutableRefObject<Positions>; walkRef: MutableRefObject<WalkTo | null>;
+}) {
   const body = useRef<Group>(null!);
   const controls = useRef<OrbitControlsImpl>(null!);
   const keys = useKeys();
   const { camera } = useThree();
   const moving = useRef(false);
+  const goal = useRef<[number, number] | null>(null);
+  useEffect(() => {
+    walkRef.current = (p) => { goal.current = p; };
+    return () => { walkRef.current = null; };
+  }, [walkRef]);
   const avatar = useAvatar(() => "Idle"); // shortcut: no walk clip in the kit yet, so the player glides
   const fwd = useMemo(() => new Vector3(), []), right = useMemo(() => new Vector3(), []), v = useMemo(() => new Vector3(), []);
 
@@ -131,10 +147,18 @@ export function Player({ boxes, spawn }: { boxes: Box[]; spawn: [number, number]
     if (k.has("KeyS") || k.has("ArrowDown")) v.sub(fwd);
     if (k.has("KeyD") || k.has("ArrowRight")) v.add(right);
     if (k.has("KeyA") || k.has("ArrowLeft")) v.sub(right);
+    positions.current.player = [g.position.x, g.position.z];
+    if (v.lengthSq() > 0) goal.current = null;
+    else if (goal.current) {
+      const dx = goal.current[0] - g.position.x, dz = goal.current[1] - g.position.z;
+      if (Math.hypot(dx, dz) < 0.15) goal.current = null;
+      else v.set(dx, 0, dz);
+    }
     moving.current = v.lengthSq() > 0;
     if (!moving.current) return;
     v.normalize().multiplyScalar(SPEED * Math.min(dt, 0.1));
     const [x, z] = move([g.position.x, g.position.z], [v.x, v.z], RADIUS, boxes);
+    if (goal.current && Math.hypot(x - g.position.x, z - g.position.z) < 1e-4) goal.current = null;
     camera.position.x += x - g.position.x;
     camera.position.z += z - g.position.z;
     g.position.set(x, 0, z);
@@ -155,8 +179,9 @@ export function Player({ boxes, spawn }: { boxes: Box[]; spawn: [number, number]
 }
 
 /** An agent: walks (glides) to its desk when working (stands there while waiting for approval) and to the lounge when idle; click to select. */
-export function AgentAvatar({ agent, seat, stand, selected, onSelect }: {
+export function AgentAvatar({ agent, seat, stand, selected, onSelect, positions }: {
   agent: AgentView; seat: Seat | undefined; stand: [number, number]; selected: boolean; onSelect: (id: string) => void;
+  positions: MutableRefObject<Positions>;
 }) {
   const g = useRef<Group>(null!);
   const spot = seat ?? { position: [stand[0], 0, stand[1]], rotationY: 0 };
@@ -167,8 +192,11 @@ export function AgentAvatar({ agent, seat, stand, selected, onSelect }: {
   );
   const start = useRef(spot.position); // first frame: appear seated, no walk
 
+  useEffect(() => () => { delete positions.current[agent.id]; }, [positions, agent.id]);
+
   useFrame((_, dt) => {
     const p = g.current.position, [tx, , tz] = spot.position;
+    positions.current[agent.id] = [p.x, p.z];
     // shortcut: straight-line glide, no path finding around furniture.
     const d = Math.hypot(tx - p.x, tz - p.z), step = 1.6 * Math.min(dt, 0.1);
     arrived.current = d < 0.02;
@@ -188,7 +216,7 @@ export function AgentAvatar({ agent, seat, stand, selected, onSelect }: {
       onClick={(e) => { e.stopPropagation(); onSelect(agent.id); }}>
       <primitive object={avatar} />
       <Html position={[0, 2.05, 0]} center distanceFactor={5} className={`tag ${selected ? "selected" : ""}`}>
-        <span className={`dot ${agent.status}`} /> {agent.name}
+        <span className={`dot ${agent.status}`} role="img" aria-label={STATUS_LABEL[agent.status]} /> {agent.name}
       </Html>
     </group>
   );

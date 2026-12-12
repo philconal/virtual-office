@@ -143,3 +143,5 @@ export async function cancelTask(id: string): Promise<"cancelled" | "cancelling"
   if (!r.ok) throw new Error(`Huỷ task thất bại (${r.status})`);
   return (await r.json()).status;
 }
+
+export const getEvents = (limit: number) => getJSON<OfficeEvent[]>(`/api/events?limit=${limit}`);

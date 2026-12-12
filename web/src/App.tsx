@@ -1,14 +1,18 @@
 import { Canvas } from "@react-three/fiber";
-import { type Dispatch, Suspense, type FormEvent, useEffect, useReducer, useState } from "react";
+import { type Dispatch, Suspense, type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import {
-  connectEvents, createConnection, getAgents, getConnections, getJSON, getPendingApprovals, login, sendTask,
+  connectEvents, createConnection, getAgents, getConnections, getEvents, getJSON, getPendingApprovals, login, sendTask,
   TOKEN_KEY, type Connection,
 } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
 import { AgentPanel } from "./AgentPanel";
 import { Builder } from "./Builder";
 import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
-import { AgentAvatar, Office, Player, type Layout } from "./Scene";
+import { boundsOf } from "./minimap";
+import { Minimap } from "./MinimapView";
+import { AgentAvatar, Office, Player, type Layout, type Positions, type WalkTo } from "./Scene";
+import { Timeline } from "./TimelineView";
+import { mergeFeed } from "./timeline";
 import "./ui.css";
 
 type Action = { kind: "agents"; agents: Agent[] } | { kind: "approvals"; approvals: Approval[] } | { kind: "event"; e: OfficeEvent };
@@ -30,11 +34,7 @@ async function loadKit(): Promise<Kit> {
     getJSON<Layout>("/layout.json"),
     getJSON<{ items: { id: string; size_m: { x: number; y: number; z: number } }[] }>("/manifest.json"),
   ]);
-  const zones = Object.values(layout.zones);
-  const room: Box = {
-    x: [Math.min(...zones.map((z) => z.x[0])), Math.max(...zones.map((z) => z.x[1]))],
-    z: [Math.min(...zones.map((z) => z.z[0])), Math.max(...zones.map((z) => z.z[1]))],
-  };
+  const room = boundsOf(Object.values(layout.zones));
   const r = layout.zones.reception;
   return { layout, boxes: boxesFromLayout(layout, manifest.items), room, spawn: [(r.x[0] + r.x[1]) / 2, (r.z[0] + r.z[1]) / 2] };
 }
@@ -89,14 +89,18 @@ function OfficeView({ token }: { token: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"office" | "builder">("office");
   const [editing, setEditing] = useState<string | null>(null);
+  const [feed, setFeed] = useState<OfficeEvent[]>([]);
+  const positions = useRef<Positions>({});
+  const walkRef = useRef<WalkTo | null>(null);
   const openBuilder = (slug: string | null) => { setEditing(slug); setView("builder"); };
 
   useEffect(() => { loadKit().then(setKit, (e) => setKitError(String(e))); }, []);
   useEffect(() => connectEvents(
     token,
-    (e) => dispatch({ kind: "event", e }),
+    (e) => { dispatch({ kind: "event", e }); setFeed((f) => mergeFeed(f, [e])); },
     (open) => {
       setOnline(open);
+      if (open) getEvents(50).then((events) => setFeed((f) => mergeFeed(f, events)), () => {});
       if (open) getAgents().then((agents) => { dispatch({ kind: "agents", agents }); loadApprovals(dispatch); }, () => {});
     },
   ), [token]);
@@ -125,10 +129,10 @@ function OfficeView({ token }: { token: string }) {
           {kit && (
             <>
               <Office layout={kit.layout} room={kit.room} />
-              <Player boxes={kit.boxes} spawn={kit.spawn} />
+              <Player boxes={kit.boxes} spawn={kit.spawn} positions={positions} walkRef={walkRef} />
               {agents.map((a) => (
                 <AgentAvatar key={a.id} agent={a} seat={seatOf[a.id]} stand={kit.spawn}
-                  selected={a.id === selected} onSelect={setSelected} />
+                  selected={a.id === selected} onSelect={setSelected} positions={positions} />
               ))}
             </>
           )}
@@ -148,6 +152,10 @@ function OfficeView({ token }: { token: string }) {
         <Connections />
         <div className="muted hint">WASD: đi · chuột: xoay · cuộn: zoom · click agent: giao việc</div>
       </div>
+
+      <Timeline feed={feed} names={Object.fromEntries(agents.map((a) => [a.id, a.name]))} onSelect={setSelected} />
+      {kit && <Minimap layout={kit.layout} bounds={kit.room} positions={positions} selected={selected} shifted={!!current}
+        onGo={(p) => walkRef.current?.(p)} />}
 
       {current && <AgentPanel key={current.id} agent={current} onClose={() => setSelected(null)}
         onRefresh={() => loadApprovals(dispatch)} onEdit={() => openBuilder(current.id)} />}

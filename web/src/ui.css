@@ -47,3 +47,18 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
 .history-item > button:hover, .history-item > button[aria-expanded="true"] { background: rgba(255,255,255,0.08); }
 .history-item .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-item .log { max-height: 220px; padding: 4px 6px; }
+.panel { bottom: 96px; }
+.timeline { left: 14px; right: 14px; bottom: 14px; height: 56px; padding: 6px 8px; display: flex; flex-direction: row; gap: 6px; overflow-x: auto; overflow-y: hidden; }
+.timeline button { all: unset; flex: none; width: 200px; display: flex; flex-direction: column; padding: 4px 8px; border-radius: 8px; cursor: pointer; font-size: 12px; box-sizing: border-box; overflow: hidden; }
+.timeline button:hover:not(:disabled) { background: rgba(255,255,255,0.08); }
+.timeline button:disabled { cursor: default; }
+.timeline button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.minimap { right: 14px; bottom: 84px; padding: 6px; cursor: crosshair; color: inherit; }
+.minimap.shifted { right: 388px; }
+.minimap .zone { fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.15); }
+.minimap .wall { fill: #8d8a83; }
+.minimap .zone-name { fill: #a6a39b; font-size: 9px; text-anchor: middle; dominant-baseline: middle; }
+.minimap .pin { fill: #f2b544; stroke: #1c1d1f; }
+.minimap .pin.me { fill: #5ccf86; }
+.minimap .pin.sel { stroke: #fff; stroke-width: 2; }
+.zone-label { white-space: nowrap; pointer-events: none; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
