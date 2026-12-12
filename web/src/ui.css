@@ -40,3 +40,10 @@ textarea { resize: none; background: rgba(0,0,0,0.3); color: inherit; border: 1p
 .approval pre { max-height: 160px; overflow: auto; margin: 6px 0 0; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
 .approval-actions { display: flex; gap: 6px; }
 .approval-actions .send { flex: 1; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { flex: 1; border: 0; border-radius: 8px; padding: 6px; background: transparent; color: #a6a39b; font: inherit; cursor: pointer; }
+.tabs button.on { background: rgba(255,255,255,0.1); color: #f1efe9; }
+.history-item > button { all: unset; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; width: 100%; padding: 6px; border-radius: 8px; box-sizing: border-box; }
+.history-item > button:hover, .history-item > button[aria-expanded="true"] { background: rgba(255,255,255,0.08); }
+.history-item .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-item .log { max-height: 220px; padding: 4px 6px; }

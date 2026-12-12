@@ -123,3 +123,15 @@ export function connectEvents(token: string, onEvent: (e: OfficeEvent) => void, 
     ws.close();
   };
 }
+
+export type TaskView = {
+  id: string; agentId: string; input: string; status: string; result: string | null; error: string | null;
+  createdAt: string; finishedAt: string | null;
+};
+export const TASK_PAGE = 20;
+
+export const getTasks = (agent: string, older?: TaskView) =>
+  getJSON<TaskView[]>(`/api/tasks?agent=${encodeURIComponent(agent)}&limit=${TASK_PAGE}` +
+    (older ? `&before=${encodeURIComponent(older.createdAt)}&beforeId=${older.id}` : ""));
+
+export const getTaskEvents = (id: string) => getJSON<OfficeEvent[]>(`/api/tasks/${id}/events`);

@@ -4,7 +4,7 @@ export const STATUS_LABEL: Record<Status, string> = { idle: "rảnh", working: "
 export type Agent = {
   id: string; name: string; role: string; avatar: "human" | "robot"; status: Status; deskSeat: string | null; avatarColor: string;
 };
-export type LogEntry = { kind: "user" | "agent" | "tool" | "error"; text: string; taskId: string | null; ts: string };
+export type LogEntry = { id: string; kind: "user" | "agent" | "tool" | "error"; text: string; taskId: string | null; ts: string };
 export type PendingApproval = { approvalId: string; tool: string; argsPreview: string };
 export type Approval = {
   id: string; agentId: string; taskId: string; tool: string; args: unknown; argsPreview: string; createdAt: string;
@@ -33,15 +33,16 @@ export function withApprovals(state: State, approvals: Approval[]): State {
   return { agents };
 }
 
-function entry(e: OfficeEvent): LogEntry | null {
+export function entry(e: OfficeEvent): LogEntry | null {
   const p = e.payload;
+  const at = { id: e.eventId, taskId: e.taskId, ts: e.ts };
   switch (e.type) {
-    case "TASK_STARTED": return { kind: "user", text: p.input, taskId: e.taskId, ts: e.ts };
-    case "AGENT_MESSAGE": return { kind: "agent", text: p.text, taskId: e.taskId, ts: e.ts };
-    case "AGENT_TOOL_STARTED": return { kind: "tool", text: `${p.tool} ${JSON.stringify(p.args)}`, taskId: e.taskId, ts: e.ts };
+    case "TASK_STARTED": return { kind: "user", text: p.input, ...at };
+    case "AGENT_MESSAGE": return { kind: "agent", text: p.text, ...at };
+    case "AGENT_TOOL_STARTED": return { kind: "tool", text: `${p.tool} ${JSON.stringify(p.args)}`, ...at };
     case "AGENT_TOOL_COMPLETED":
-      return p.error ? { kind: "error", text: `${p.tool}: ${p.preview}`, taskId: e.taskId, ts: e.ts } : null;
-    case "TASK_FAILED": return { kind: "error", text: p.error, taskId: e.taskId, ts: e.ts };
+      return p.error ? { kind: "error", text: `${p.tool}: ${p.preview}`, ...at } : null;
+    case "TASK_FAILED": return { kind: "error", text: p.error, ...at };
     default: return null;
   }
 }

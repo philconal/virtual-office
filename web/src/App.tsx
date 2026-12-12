@@ -1,10 +1,11 @@
 import { Canvas } from "@react-three/fiber";
-import { type Dispatch, Suspense, type FormEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type Dispatch, Suspense, type FormEvent, useEffect, useReducer, useState } from "react";
 import {
-  connectEvents, createConnection, decideApproval, getAgents, getConnections, getJSON, getPendingApprovals, login, sendTask,
+  connectEvents, createConnection, getAgents, getConnections, getJSON, getPendingApprovals, login, sendTask,
   TOKEN_KEY, type Connection,
 } from "./api";
 import { boxesFromLayout, type Box } from "./collision";
+import { AgentPanel } from "./AgentPanel";
 import { Builder } from "./Builder";
 import { reduce, seatFor, STATUS_LABEL, withApprovals, type Agent, type Approval, type OfficeEvent, type Seat, type State } from "./officeState";
 import { AgentAvatar, Office, Player, type Layout } from "./Scene";
@@ -192,91 +193,5 @@ function Connections() {
       {error && <div className="error">{error}</div>}
       <button className="send" disabled={sending}>Thêm kết nối GitHub</button>
     </form>
-  );
-}
-
-function AgentPanel({ agent, onClose, onRefresh, onEdit }: {
-  agent: State["agents"][string]; onClose: () => void; onRefresh: () => void; onEdit: () => void;
-}) {
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
-  const [reason, setReason] = useState("");
-  const [deciding, setDeciding] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  // braces matter: scrollIntoView returns a Promise in recent Chrome, which React would call as cleanup
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [agent.log.length]);
-
-  const submit = async () => {
-    if (!text.trim()) return;
-    setSending(true);
-    setError("");
-    try {
-      await sendTask(agent.id, text.trim());
-      setText("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSending(false);
-    }
-  };
-  const approval = agent.pendingApproval;
-  useEffect(() => { setReason(""); }, [approval?.approvalId]);
-  const decide = async (decision: "approve" | "reject") => {
-    if (!approval) return;
-    setDeciding(true);
-    setError("");
-    try {
-      await decideApproval(approval.approvalId, decision, decision === "reject" && reason.trim() ? reason.trim() : undefined);
-      setReason("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setDeciding(false);
-      onRefresh();
-    }
-  };
-  const busy = agent.status !== "idle";
-  const log = useMemo(() => agent.log.slice(-200), [agent.log]);
-
-  return (
-    <div className="hud panel">
-      <div className="panel-head">
-        <div>
-          <div className="title">{agent.avatar === "robot" ? "🤖" : "🧑‍💻"} {agent.name}</div>
-          <div className="muted">{agent.role}</div>
-        </div>
-        <div className="panel-actions">
-          <button className="edit" onClick={onEdit} aria-label={`Sửa ${agent.name}`}>Sửa</button>
-          <button className="close" onClick={onClose} aria-label="Đóng">×</button>
-        </div>
-      </div>
-      <div className="log">
-        {log.length === 0 && <div className="muted">Chưa có việc nào. Giao việc ở ô bên dưới.</div>}
-        {log.map((l, i) => <div key={i} className={`entry ${l.kind}`}>{l.kind === "tool" ? `🔧 ${l.text}` : l.text}</div>)}
-        {busy && <div className="muted">{agent.status === "waiting" ? "⏸ đang chờ duyệt…" : "⏳ đang làm việc…"}</div>}
-        <div ref={end} />
-      </div>
-      {approval && (
-        <div className="approval">
-          <div>Cần duyệt: <code>{approval.tool}</code></div>
-          <details>
-            <summary className="muted">Tham số</summary>
-            <pre>{approval.argsPreview}</pre>
-          </details>
-          <input placeholder="Lý do từ chối (không bắt buộc)" aria-label="Lý do từ chối" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div className="approval-actions">
-            <button className="send" disabled={deciding} onClick={() => decide("approve")}>Phê duyệt</button>
-            <button className="send reject" disabled={deciding} onClick={() => decide("reject")}>Từ chối</button>
-          </div>
-        </div>
-      )}
-      {error && <div className="error">{error}</div>}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={`Giao việc cho ${agent.name}…`}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }} rows={3} />
-      <button className="send" disabled={sending || busy || !text.trim()} onClick={submit}>
-        {busy ? "Đang bận" : "Giao việc (⌘↵)"}
-      </button>
-    </div>
   );
 }
