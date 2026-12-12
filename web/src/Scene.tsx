@@ -142,6 +142,8 @@ export function Player({ boxes, grid, spawn, positions, walkRef, onMove }: {
   useEffect(() => {
     camera.position.set(spawn[0] + 0.5, 2.3, spawn[1] + 3);
     controls.current.target.set(spawn[0], 1.2, spawn[1]);
+    positions.current.player = spawn;
+    onMove?.({ x: spawn[0], z: spawn[1], rotY: 0 });
   }, [camera, spawn]);
 
   useFrame((_, dt) => {
